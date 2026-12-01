@@ -41,7 +41,34 @@ def pytest_configure(config):
         # missing.  Importing mpi4py.MPI (not just mpi4py) loads the MPI
         # library, which broadcast_from_rank0 needs.
         import petsc4py  # noqa: F401
-        from mpi4py import MPI  # noqa: F401
+        from mpi4py import MPI
+        config.pluginmanager.register(
+            _ImmediateFailureReport(config, MPI.COMM_WORLD.Get_rank()),
+            "petclaw-immediate-failure-report")
+
+
+class _ImmediateFailureReport:
+    """Under ``--petsc``, print each failure with its traceback right away.
+
+    pytest normally prints tracebacks at the end of the run.  If a test fails
+    on only some ranks, the ranks get out of step, the run usually hangs or is
+    killed, and that summary is never printed.
+    """
+
+    def __init__(self, config, rank):
+        self.config = config
+        self.rank = rank
+
+    def pytest_runtest_logreport(self, report):
+        if not report.failed:
+            return
+        terminal = self.config.pluginmanager.get_plugin("terminalreporter")
+        terminal.write_line("")
+        terminal.write_line(f"===== [rank {self.rank}] {report.nodeid} "
+                            f"failed during {report.when} =====")
+        for line in report.longreprtext.splitlines():
+            terminal.write_line(f"[rank {self.rank}] {line}")
+        terminal.flush()
 
 
 def pytest_collection_modifyitems(config, items):
