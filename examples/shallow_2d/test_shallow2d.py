@@ -39,6 +39,7 @@ class TestShallowWater2D:
                             riemann_solver=riemann_solver, disable_output=True, use_petsc=use_petsc)
                 assert err<1e-5, f"Test {test_name} failed"
         
+    @pytest.mark.petsc_xfail(reason="PetClaw result differs from serial, even on 1 rank; https://github.com/clawpack/pyclaw/issues/781")
     def test_sill(self, use_petsc):
         err = error(test_name="sill", outdir=None, use_petsc=use_petsc)
         assert err<1e-6, "Test sill failed"

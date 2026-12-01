@@ -24,9 +24,16 @@ def error(test_name,**kwargs):
     assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     qexpected = expected_sols_dict[test_name]
 
-    physical_nodes = claw.frames[0].state.grid.p_nodes
+    # Nodes of the global grid (under PetClaw, state.grid is only the local part)
+    from clawpack import pyclaw
+    patch = claw.solution.domain.patch
+    x = pyclaw.Dimension(patch.lower_global[0], patch.upper_global[0],
+                         patch.num_cells_global[0], name='x')
+    global_grid = pyclaw.geometry.Grid(x)
+    global_grid.mapc2p = advection_1d_nonunif.mapc2p_nonunif
+    physical_nodes = global_grid.p_nodes
     dx=claw.solution.domain.grid.delta[0]
-    comp_nodes = claw.frames[0].state.grid.c_nodes
+    comp_nodes = global_grid.c_nodes
     jac_mapc2p = np.diff(physical_nodes)/np.diff(comp_nodes)
     return broadcast_from_rank0(np.sum(abs(dx*jac_mapc2p*(qtest-qexpected))))
 

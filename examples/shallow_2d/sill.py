@@ -17,7 +17,6 @@ are outflow.
 """
 
 from clawpack import riemann
-from clawpack import pyclaw
 from clawpack.riemann.shallow_roe_with_efix_2D_constants import depth, x_momentum, y_momentum, num_eqn
 import numpy as np
 
@@ -43,6 +42,11 @@ def wave_maker_bc(state,dim,t,qbc,auxbc,num_ghost):
 
 def setup(kernel_language='Fortran', solver_type='classic', use_petsc=False,
           outdir='./_output'):
+
+    if use_petsc:
+        import clawpack.petclaw as pyclaw
+    else:
+        from clawpack import pyclaw
 
     solver = pyclaw.ClawSolver2D(riemann.shallow_bathymetry_fwave_2D)
     solver.dimensional_split = 1  # No transverse solver available

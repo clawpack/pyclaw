@@ -18,8 +18,9 @@ same assertions; otherwise a failure on rank 0 alone (for example inside a
 loop over several runs) would leave the ranks out of step.
 
 A test marked ``@pytest.mark.petsc_xfail(reason=...)`` is a strict expected
-failure when run with ``--petsc``, and an ordinary test otherwise.  Because it
-is strict, the run fails once the test passes, so the marker gets removed.
+failure when run with ``--petsc``, and an ordinary test otherwise.  Only an
+AssertionError counts as the expected failure.  Because it is strict, the run
+fails once the test passes, so the marker gets removed.
 """
 import pytest
 
@@ -56,11 +57,40 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         marker = item.get_closest_marker("petsc_xfail")
         if marker is not None:
+            # raises=AssertionError: any other error (for example an
+            # incompatible petsc4py) is still reported as a failure.
             item.add_marker(pytest.mark.xfail(
-                strict=True, reason=marker.kwargs["reason"]))
+                strict=True, raises=AssertionError,
+                reason=marker.kwargs["reason"]))
 
 
 @pytest.fixture
 def use_petsc(request):
     """True when pytest was run with ``--petsc``; False otherwise."""
     return request.config.getoption("--petsc")
+
+
+@pytest.fixture(autouse=True)
+def _require_petclaw(request, monkeypatch):
+    """With ``--petsc``, fail any test that never creates a PetClaw State.
+
+    This catches examples whose ``setup`` accepts ``use_petsc`` but still
+    builds a PyClaw problem, which would otherwise pass while testing only
+    PyClaw on every rank.
+    """
+    if not request.config.getoption("--petsc"):
+        yield
+        return
+    from clawpack.petclaw.state import State
+    created = []
+    original_init = State.__init__
+
+    def counting_init(self, *args, **kwargs):
+        created.append(True)
+        original_init(self, *args, **kwargs)
+
+    monkeypatch.setattr(State, "__init__", counting_init)
+    yield
+    if not created:
+        pytest.fail("This test ran with --petsc but created no PetClaw State; "
+                    "the example's setup probably ignores use_petsc.")
