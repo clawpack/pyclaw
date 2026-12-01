@@ -76,9 +76,9 @@ def write(solution,frame,path='./',file_prefix='claw',write_aux=False,
 
 
     # Now write data
-    q_viewer = set_up_viewers(filenames['q'],file_format.lower(),PETSc.Viewer.Mode.WRITE)
+    q_viewer = set_up_viewers(filenames['q'],file_format.lower(),PETSc.Viewer.FileMode.WRITE)
     if write_aux:
-        aux_viewer = set_up_viewers(filenames['aux'],file_format.lower(),PETSc.Viewer.Mode.WRITE)
+        aux_viewer = set_up_viewers(filenames['aux'],file_format.lower(),PETSc.Viewer.FileMode.WRITE)
     
     for state in solution.states:
         patch = state.patch
@@ -155,9 +155,9 @@ def read(solution,frame,path='./',file_prefix='claw',read_aux=False,options={}):
         warn('read_aux=True but aux file %s does not exist' % aux_file_path)
         read_aux = False
 
-    q_viewer = set_up_viewers(filenames['q'],file_format.lower(),PETSc.Viewer.Mode.READ)
+    q_viewer = set_up_viewers(filenames['q'],file_format.lower(),PETSc.Viewer.FileMode.READ)
     if read_aux:
-        aux_viewer = set_up_viewers(filenames['aux'],file_format.lower(),PETSc.Viewer.Mode.READ)
+        aux_viewer = set_up_viewers(filenames['aux'],file_format.lower(),PETSc.Viewer.FileMode.READ)
 
     patches = []
     for m in range(nstates):
