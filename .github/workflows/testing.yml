@@ -178,6 +178,12 @@ jobs:
     name: PetClaw - ubuntu-24.04 - 4 MPI ranks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # conda-forge's MPICH uses UCX.  Some runner VMs have an RDMA device
+      # (mana_0) on which UCX fails to open its ud_verbs transport, so that
+      # MPI_Init aborts on every rank.  All ranks run on one VM, so use only
+      # shared memory, loopback, and TCP.
+      UCX_TLS: self,sm,tcp
     defaults:
       run:
         # Login shell, so that the micromamba environment is activated
