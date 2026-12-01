@@ -3,7 +3,7 @@
 r"""
 Test suite for forestclaw
 """
-from .geometry import Patch
+from clawpack.forestclaw.geometry import Patch
 from clawpack.pyclaw.geometry import Dimension
 
 
@@ -14,7 +14,5 @@ def test_forestclaw_patch():
     patch.block_number = 2
     patch.mpi_rank = 3
 
-
-if __name__ == '__main__':
-    import nose
-    nose.main()
+    assert patch.block_number == 2
+    assert patch.mpi_rank == 3
