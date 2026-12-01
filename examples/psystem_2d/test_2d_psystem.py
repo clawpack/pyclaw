@@ -6,10 +6,11 @@ thisdir = os.path.dirname(__file__)
 
 
 class TestPsystem2D:
-    def test_psystem2d_gauges(self):
+    def test_psystem2d_gauges(self, use_petsc):
         tempdir = os.path.join(thisdir,'_for_temp_pyclaw_test')
         claw = psystem_2d.setup(kernel_language='Fortran',solver_type='classic', 
-                                 outdir=tempdir, cells_per_layer=6, tfinal=1.)
+                                 outdir=tempdir, cells_per_layer=6, tfinal=1.,
+                                 use_petsc=use_petsc)
         claw.run()
         test_state = claw.solution.state
         gauge_files = test_state.grid.gauge_files

@@ -1,5 +1,7 @@
 from . import radial_dam_break, sill
+from clawpack.pyclaw.util import broadcast_from_rank0
 import numpy as np
+import pytest
 import os
 
 thisdir = os.path.dirname(__file__)
@@ -14,25 +16,31 @@ def error(test_name,**kwargs):
     else:
         raise ValueError(f"Test name {test_name} not recognized")
     claw.run()
-    test_depth = claw.frames[claw.num_output_times].state.get_q_global()[0].reshape([-1])
+    q = claw.frames[claw.num_output_times].state.get_q_global()
+    if q is None:  # PetClaw on an MPI rank other than 0
+        return broadcast_from_rank0(None)
+    test_depth = q[0].reshape([-1])
     dx,dy = claw.solution.domain.grid.delta
     assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     expected_depth = expected_sols_dict[test_name]
     diff_L1 = dx*dy*np.sum(np.abs(test_depth-expected_depth))
-    return diff_L1
+    return broadcast_from_rank0(diff_L1)
 
 class TestShallowWater2D:
-    def test_radialdambreak(self):
+    @pytest.mark.petsc_xfail(reason="PetClaw result on 4 ranks differs from serial; https://github.com/clawpack/pyclaw/issues/781")
+    def test_radialdambreak(self, use_petsc):
         solver_types = ['classic','sharpclaw']
         riemann_solvers = ['hlle','roe']
 
         for solver_type in solver_types:
             for riemann_solver in riemann_solvers:
                 test_name = f'radialdambreak_{solver_type}_{riemann_solver}'
-                assert error(test_name=test_name, solver_type=solver_type,
-                            riemann_solver=riemann_solver, disable_output=True)<1e-5, f"Test {test_name} failed"
+                err = error(test_name=test_name, solver_type=solver_type,
+                            riemann_solver=riemann_solver, disable_output=True, use_petsc=use_petsc)
+                assert err<1e-5, f"Test {test_name} failed"
         
-    def test_sill(self):
-        assert error(test_name="sill", outdir=None)<1e-6, f"Test sill failed"
+    def test_sill(self, use_petsc):
+        err = error(test_name="sill", outdir=None, use_petsc=use_petsc)
+        assert err<1e-6, "Test sill failed"
     
     

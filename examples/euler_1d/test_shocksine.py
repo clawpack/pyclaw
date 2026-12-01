@@ -1,4 +1,4 @@
-def test_shocksine():
+def test_shocksine(use_petsc):
     """ Test shock-sine wave interaction (Euler 1D)"""
     from . import shocksine
     from clawpack.pyclaw.util import test_app, check_diff
@@ -18,6 +18,6 @@ def test_shocksine():
             test_err = np.linalg.norm(expected_density-test_density)
             return check_diff(0, test_err, abstol=1.e-4)
 
-    return test_app(shocksine.setup, verify_shocksine, {'outdir': os.path.join(thisdir,'./_output')})
+    return test_app(shocksine.setup, verify_shocksine, {'outdir': os.path.join(thisdir,'./_output'), 'use_petsc': use_petsc})
 
 

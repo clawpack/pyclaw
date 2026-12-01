@@ -170,3 +170,64 @@ jobs:
       env:
         COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  petsc:
+    # Runs the tests that support PetClaw (those taking the use_petsc fixture
+    # in conftest.py) with PetClaw on 4 MPI ranks.  PETSc has no binary wheels
+    # on PyPI, so PETSc, MPI, and the compilers come from conda-forge.
+    name: PetClaw - ubuntu-24.04 - 4 MPI ranks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        # Login shell, so that the micromamba environment is activated
+        # (this also sets FC and CC to the conda-forge compilers).
+        shell: bash -el {0}
+
+    steps:
+    - name: Set up PETSc, MPI, and compilers
+      uses: mamba-org/setup-micromamba@v3.2.1
+      with:
+        environment-name: petclaw
+        create-args: >-
+          -c conda-forge
+          python=3.12
+          numpy
+          scipy
+          matplotlib
+          mpich
+          mpi4py
+          petsc4py
+          h5py=*=mpi_mpich_*
+          fortran-compiler
+          c-compiler
+          meson-python
+          ninja
+          pkg-config
+          pytest
+        init-shell: bash
+        cache-environment: true
+
+    - name: Checkout Clawpack
+      uses: actions/checkout@v7.0.1
+      with:
+        repository: clawpack/clawpack
+        submodules: true
+
+    - name: Checkout PyClaw branch
+      uses: actions/checkout@v7.0.1
+      with:
+        path: pyclaw
+
+    - name: Install clawpack
+      run: |
+        echo "Using `$FC --version`"
+        python -c "import petsc4py, mpi4py; print('petsc4py', petsc4py.__version__, 'mpi4py', mpi4py.__version__)"
+        mpiexec --version
+        cd ${{ env.CLAW }}
+        pip install --no-build-isolation --no-deps --editable .
+
+    - name: Test with pytest on 4 MPI ranks
+      run: |
+        cd ${{ env.CLAW }}/pyclaw
+        mpiexec -n 4 python -m pytest -v --petsc --ignore=development -k "not test_shallow_sphere"

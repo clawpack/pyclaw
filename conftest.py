@@ -1,0 +1,66 @@
+"""pytest configuration for PyClaw.
+
+Tests that can also run with PetClaw take the ``use_petsc`` fixture and pass
+it on to the example's ``setup`` function.  By default ``use_petsc`` is False,
+so a plain ``pytest`` run uses PyClaw.
+
+With the ``--petsc`` option, ``use_petsc`` is True and only the tests that
+take the fixture are run.  This is meant to be run under MPI, for example::
+
+    mpirun -n 4 python -m pytest --petsc
+
+In that mode every rank runs every selected test, so all ranks must make the
+same collective calls (such as ``State.get_q_global``) in the same order.
+``get_q_global`` returns the global array on rank 0 and None on the other
+ranks.  The tests therefore compute their error on rank 0 and pass it through
+``clawpack.pyclaw.util.broadcast_from_rank0``, so that every rank makes the
+same assertions; otherwise a failure on rank 0 alone (for example inside a
+loop over several runs) would leave the ranks out of step.
+
+A test marked ``@pytest.mark.petsc_xfail(reason=...)`` is a strict expected
+failure when run with ``--petsc``, and an ordinary test otherwise.  Because it
+is strict, the run fails once the test passes, so the marker gets removed.
+"""
+import pytest
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--petsc", action="store_true", default=False,
+        help="Run only the tests that support PetClaw, using PetClaw "
+             "(use_petsc=True). Intended to be run under mpirun.")
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "petsc_xfail(reason): strict expected failure when run with --petsc")
+    if config.getoption("--petsc"):
+        # Fail immediately, rather than in every test, if PETSc or MPI is
+        # missing.  Importing mpi4py.MPI (not just mpi4py) loads the MPI
+        # library, which broadcast_from_rank0 needs.
+        import petsc4py  # noqa: F401
+        from mpi4py import MPI  # noqa: F401
+
+
+def pytest_collection_modifyitems(config, items):
+    if not config.getoption("--petsc"):
+        return
+    selected = [item for item in items
+                if "use_petsc" in getattr(item, "fixturenames", ())]
+    deselected = [item for item in items
+                  if "use_petsc" not in getattr(item, "fixturenames", ())]
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+        items[:] = selected
+    for item in items:
+        marker = item.get_closest_marker("petsc_xfail")
+        if marker is not None:
+            item.add_marker(pytest.mark.xfail(
+                strict=True, reason=marker.kwargs["reason"]))
+
+
+@pytest.fixture
+def use_petsc(request):
+    """True when pytest was run with ``--petsc``; False otherwise."""
+    return request.config.getoption("--petsc")

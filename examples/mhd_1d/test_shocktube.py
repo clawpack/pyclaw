@@ -1,13 +1,13 @@
 "Runs the shocktube test problem with the Fortran Roe solver."
 
-def test_shocktube():
+def test_shocktube(use_petsc):
     "Shock tube test (1D MHD with Roe solver)"
     import numpy as np
     import os
     from . import shocktube
     from clawpack.riemann.mhd_1D_constants import B_2, B_3
 
-    claw = shocktube.setup(kernel_language='Fortran')
+    claw = shocktube.setup(kernel_language='Fortran', use_petsc=use_petsc)
     claw.run()
     roe = claw.solution.state.get_q_global()
 

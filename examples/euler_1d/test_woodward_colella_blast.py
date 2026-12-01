@@ -1,4 +1,4 @@
-def test_woodward_colella_blast():
+def test_woodward_colella_blast(use_petsc):
     """ Woodward-Colella blast wave test (Euler 1D)"""
     from . import woodward_colella_blast
     from clawpack.pyclaw.util import test_app, check_diff
@@ -17,6 +17,6 @@ def test_woodward_colella_blast():
             test_density = test_solution[0,:]
             return check_diff(expected_density, test_density, reltol=1.e-5,delta=controller.solution.grid.delta)
 
-    return test_app(woodward_colella_blast.setup, verify_woodward_colella_blast, {'outdir': os.path.join(thisdir,'./_output')})
+    return test_app(woodward_colella_blast.setup, verify_woodward_colella_blast, {'outdir': os.path.join(thisdir,'./_output'), 'use_petsc': use_petsc})
 
 

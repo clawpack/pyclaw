@@ -1,4 +1,5 @@
 from . import shock_bubble, shocktube, Sedov
+from clawpack.pyclaw.util import broadcast_from_rank0
 import numpy as np
 from pytest import importorskip
 import os
@@ -15,20 +16,27 @@ def error(test_name,**kwargs):
     else:
         raise ValueError(f"Test name {test_name} not recognized")
     claw.run()
-    density_test = claw.frames[claw.num_output_times].state.get_q_global()[0].reshape([-1])
+    q = claw.frames[claw.num_output_times].state.get_q_global()
+    if q is None:  # PetClaw on an MPI rank other than 0
+        return broadcast_from_rank0(None)
+    density_test = q[0].reshape([-1])
     assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     density_expected = expected_sols_dict[test_name]
     dx,dy,dz = claw.solution.domain.grid.delta
     diff_L1 = dx*dy*dz*np.sum(np.abs(density_test-density_expected))
-    return diff_L1
+    return broadcast_from_rank0(diff_L1)
 
 class TestEuler3D:
-    def test_shocktube(self):
-        assert error(test_name='shocktube',mx=10,my=10,mz=128, tfinal=0.2,disable_output=True)<1e-6
-    
-    def test_shock_bubble(self):
+    def test_shocktube(self, use_petsc):
+        err = error(test_name='shocktube',mx=10,my=10,mz=128, tfinal=0.2,disable_output=True,
+                    use_petsc=use_petsc)
+        assert err<1e-6
+
+    def test_shock_bubble(self, use_petsc):
         _ = importorskip("scipy") # skip test if scipy is not installed
-        assert error(test_name='shock_bubble',num_cells=(64,16,16),tfinal=0.1,disable_output=True)<1e-6
+        err = error(test_name='shock_bubble',num_cells=(64,16,16),tfinal=0.1,disable_output=True,
+                    use_petsc=use_petsc)
+        assert err<1e-6
 
     def test_sedov_and_hdf(self):
         _ = importorskip("scipy") # skip test if scipy is not installed

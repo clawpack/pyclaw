@@ -283,6 +283,25 @@ def check_diff(expected, test, **kwargs):
     else:
         raise Exception('Incorrect use of check_diff verifier, specify tol!')
 
+def broadcast_from_rank0(value):
+    r"""
+    Return the value that ``value`` has on MPI rank 0, on every rank.
+
+    This is for tests that compute a result only on rank 0, for example from
+    ``State.get_q_global()``, which returns None on the other ranks under
+    PetClaw.  When all ranks get the same result, they make the same
+    assertions and stay in step through the remaining collective operations.
+
+    If petsc4py has not been imported or there is only one process, ``value``
+    is returned unchanged.  Otherwise this requires mpi4py.
+    """
+    if 'petsc4py.PETSc' not in sys.modules:
+        return value
+    from petsc4py import PETSc
+    if PETSc.COMM_WORLD.getSize() == 1:
+        return value
+    return PETSc.COMM_WORLD.tompi4py().bcast(value, root=0)
+
 def check_solutions_are_same(sol_a,sol_b):
     assert len(sol_a.states) == len(sol_b.states)
     assert sol_a.t == sol_b.t

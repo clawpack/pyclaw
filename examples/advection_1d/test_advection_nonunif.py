@@ -1,4 +1,5 @@
 from . import advection_1d_nonunif
+from clawpack.pyclaw.util import broadcast_from_rank0
 import numpy as np
 from clawpack.pyclaw.util import check_diff
 import os
@@ -15,7 +16,10 @@ def error(test_name,**kwargs):
 
     claw = advection_1d_nonunif.setup(outdir=None,**kwargs)
     claw.run()
-    qtest = claw.frames[claw.num_output_times].state.get_q_global().reshape([-1])
+    qtest = claw.frames[claw.num_output_times].state.get_q_global()
+    if qtest is None:  # PetClaw on an MPI rank other than 0
+        return broadcast_from_rank0(None)
+    qtest = qtest.reshape([-1])
 
     assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     qexpected = expected_sols_dict[test_name]
@@ -24,11 +28,13 @@ def error(test_name,**kwargs):
     dx=claw.solution.domain.grid.delta[0]
     comp_nodes = claw.frames[0].state.grid.c_nodes
     jac_mapc2p = np.diff(physical_nodes)/np.diff(comp_nodes)
-    return np.sum(abs(dx*jac_mapc2p*(qtest-qexpected)))
+    return broadcast_from_rank0(np.sum(abs(dx*jac_mapc2p*(qtest-qexpected))))
 
 class TestAdvectionNonUnif1D:
-    def test_python_classic(self):
-        assert error(test_name="python_classic",kernel_language='Python',solver_type='classic')<1e-6
+    def test_python_classic(self, use_petsc):
+        err = error(test_name="python_classic",kernel_language='Python',solver_type='classic', use_petsc=use_petsc)
+        assert err<1e-6
 
-    def test_fortran_classic(self):
-        assert error(test_name="fortran_classic",kernel_language='Fortran',solver_type='classic')<1e-6
+    def test_fortran_classic(self, use_petsc):
+        err = error(test_name="fortran_classic",kernel_language='Fortran',solver_type='classic', use_petsc=use_petsc)
+        assert err<1e-6
