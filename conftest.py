@@ -97,13 +97,25 @@ def use_petsc(request):
     return request.config.getoption("--petsc")
 
 
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    # Keep the report of the call phase, so that _require_petclaw can check
+    # in its teardown whether the test body ran to completion.
+    outcome = yield
+    report = outcome.get_result()
+    if report.when == "call":
+        item._petclaw_call_report = report
+
+
 @pytest.fixture(autouse=True)
 def _require_petclaw(request, monkeypatch):
-    """With ``--petsc``, fail any test that never creates a PetClaw State.
+    """With ``--petsc``, fail any test that passed without creating a PetClaw
+    State.
 
     This catches examples whose ``setup`` accepts ``use_petsc`` but still
     builds a PyClaw problem, which would otherwise pass while testing only
-    PyClaw on every rank.
+    PyClaw on every rank.  Tests that were skipped, failed or xfailed are
+    left alone, so that their outcome is reported without an extra error.
     """
     if not request.config.getoption("--petsc"):
         yield
@@ -118,6 +130,9 @@ def _require_petclaw(request, monkeypatch):
 
     monkeypatch.setattr(State, "__init__", counting_init)
     yield
+    report = getattr(request.node, "_petclaw_call_report", None)
+    if report is None or not report.passed:
+        return
     if not created:
         pytest.fail("This test ran with --petsc but created no PetClaw State; "
                     "the example's setup probably ignores use_petsc.")
