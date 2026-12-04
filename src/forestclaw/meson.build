@@ -5,12 +5,12 @@ python_sources = {
   '': [
   '__init__.py',
   'geometry.py',
-  'test.py'
+  'test_fileio.py',
+  'test_forestclaw.py'
   ],
   'fileio': [
     '__init__.py',
-    'ascii.py',
-    'test.py'
+    'ascii.py'
   ],
 }
 
