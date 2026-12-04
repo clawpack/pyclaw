@@ -191,6 +191,10 @@ jobs:
         shell: bash -el {0}
 
     steps:
+    - name: Get the week, for the environment cache key
+      id: week
+      run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
     - name: Set up PETSc, MPI, and compilers
       uses: mamba-org/setup-micromamba@v3.2.1
       with:
@@ -213,6 +217,10 @@ jobs:
           pytest
         init-shell: bash
         cache-environment: true
+        # The packages are not pinned, so that this job finds changes in
+        # petsc4py that break PetClaw.  Rebuild the cached environment weekly
+        # so that it picks up new releases.
+        cache-environment-key: week-${{ steps.week.outputs.week }}
 
     - name: Checkout Clawpack
       uses: actions/checkout@v7.0.1
@@ -234,6 +242,8 @@ jobs:
         pip install --no-build-isolation --no-deps --editable .
 
     - name: Test with pytest on 4 MPI ranks
+      # The tests take about 20 s; this limits the cost of an MPI hang.
+      timeout-minutes: 5
       run: |
         cd ${{ env.CLAW }}/pyclaw
-        mpiexec -n 4 python -m pytest -v --petsc --ignore=development -k "not test_shallow_sphere"
+        mpiexec -n 4 python -m pytest -v --petsc --ignore=development
