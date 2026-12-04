@@ -1,5 +1,6 @@
 import os
 import glob
+import importlib.util
 import numpy as np
 import pytest
 from clawpack.pyclaw import Solution
@@ -12,6 +13,9 @@ class TestIO:
 
     @property
     def file_formats(self):
+        # The HDF5 round trip needs h5py; without it, test the other formats.
+        if importlib.util.find_spec("h5py") is None:
+            return ['ascii']
         return ['hdf5','ascii']
 
     @property
@@ -23,7 +27,6 @@ class TestIO:
         return os.path.join(self.this_dir, './test_data')
 
     def test_io_from_binary(self, tmp_path):
-        pytest.importorskip("h5py", exc_type=ModuleNotFoundError)
         # Read regression data
         regression_dir = os.path.join(self.test_data_dir,'./advection_2d_binary')
         self.read_write_and_compare(self.file_formats,regression_dir,'binary',0,

@@ -34,7 +34,3 @@ __pycache__
 
 # ipython
 .ipynb_checkpoints
-# output written by the example tests
-_io_test_results
-_sedov_test_results
-_for_temp_pyclaw_test

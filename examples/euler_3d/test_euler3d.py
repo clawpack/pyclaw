@@ -30,7 +30,7 @@ class TestEuler3D:
         _ = importorskip("scipy") # skip test if scipy is not installed
         assert error(test_name='shock_bubble',num_cells=(64,16,16),tfinal=0.1,disable_output=True)<1e-6
 
-    def test_sedov_and_hdf(self):
+    def test_sedov_and_hdf(self, tmp_path):
         _ = importorskip("scipy") # skip test if scipy is not installed
         _ = importorskip("h5py") # skip test if h5py is not installed
         from clawpack.pyclaw import Solution
@@ -42,7 +42,7 @@ class TestEuler3D:
         density_expected = sol_expected.state.get_q_global()[0].reshape([-1])
 
         #Run test
-        tempdir = os.path.join(thisdir,'_sedov_test_results')
+        tempdir = str(tmp_path)
         claw = Sedov.setup(solver_type='classic',
                                  outdir=tempdir, num_cells=(16, 16, 16),
                                  num_output_times=1, tfinal=0.1)
