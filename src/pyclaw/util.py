@@ -292,6 +292,9 @@ def broadcast_from_rank0(value):
     PetClaw.  When all ranks get the same result, they make the same
     assertions and stay in step through the remaining collective operations.
 
+    This is a collective operation: every rank must call it, in the same
+    order relative to other collective operations.
+
     If petsc4py has not been imported or there is only one process, ``value``
     is returned unchanged.  Otherwise this requires mpi4py.
     """

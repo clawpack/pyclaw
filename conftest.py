@@ -21,6 +21,11 @@ A test marked ``@pytest.mark.petsc_xfail(reason=...)`` is a strict expected
 failure when run with ``--petsc``, and an ordinary test otherwise.  Only an
 AssertionError counts as the expected failure.  Because it is strict, the run
 fails once the test passes, so the marker gets removed.
+
+The current ``petsc_xfail`` markers assume 4 ranks, as in CI.  Some of the
+differences from the serial results occur only when the domain is split in x
+(see https://github.com/clawpack/pyclaw/issues/781), so with another number
+of ranks some marked tests pass, and strict mode reports them as failures.
 """
 import pytest
 
