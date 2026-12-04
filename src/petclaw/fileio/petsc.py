@@ -95,9 +95,9 @@ def write(solution,frame,path='./',file_prefix='claw',write_aux=False,
     q_viewer.flush()
     if write_aux:
         aux_viewer.flush()
-    # Destroy the viewers explicitly: the VTK viewer writes its file only then,
-    # and destruction is collective, so it should not be left to garbage
-    # collection.
+    # Destroy the viewers explicitly: destroying q_viewer does not destroy
+    # aux_viewer, and destruction is collective, so it should not be left to
+    # garbage collection.
     q_viewer.destroy()
     if write_aux:
         aux_viewer.destroy()
@@ -248,11 +248,8 @@ def set_up_viewers(filename,file_format,mode):
     if file_format == 'ascii':
         create_viewer = v.createASCII
     elif file_format == 'vtk':
-        # PETSc's VTK viewer picks the XML format from the file extension
-        # (.vts here; see set_filenames) and writes the file when the viewer
-        # is destroyed.  It replaces the legacy ASCII_VTK format, which
-        # petsc4py 3.26 removed.  It cannot read files.
-        create_viewer = v.createVTK
+        create_viewer = v.createASCII
+        opts['format'] = PETSc.Viewer.Format.ASCII_VTK
     elif file_format == 'hdf5':
         create_viewer = v.createHDF5
     elif file_format == 'netcdf':
@@ -273,13 +270,11 @@ def set_filenames(frame,path,file_format,file_prefix,do_aux):
     filenames = {}
     filenames['metadata'] = os.path.join(path, '%s.pkl' % file_prefix) + str(frame).zfill(4)
     if file_format == 'vtk':
-        # PETSc's VTK viewer requires the extension to match the format
-        filenames['q'] = os.path.join(path, file_prefix+str(frame).zfill(4)+'.vts')
-        if do_aux:
-            filenames['aux'] = os.path.join(path, file_prefix+'_aux'+str(frame).zfill(4)+'.vts')
+        filenames['q'] = os.path.join(path, file_prefix+str(frame).zfill(4)+'.vtk')
     else:
         filenames['q'] = os.path.join(path, '%s.ptc' % file_prefix) + str(frame).zfill(4)
-        if do_aux:
-            filenames['aux'] = os.path.join(path, '%s_aux.ptc' % file_prefix) + str(frame).zfill(4)
+
+    if do_aux:
+        filenames['aux'] = os.path.join(path, '%s_aux.ptc' % file_prefix) + str(frame).zfill(4)
 
     return filenames
