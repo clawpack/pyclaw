@@ -9,6 +9,7 @@ path_expected_sols = os.path.join(thisdir,'expected_sols.npy')
 expected_sols_dict = np.load(path_expected_sols,allow_pickle=True).item()
 
 def error(test_name,**kwargs):
+    assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     claw = traffic.setup( outdir=None, **kwargs)
     claw.run()
     q = claw.frames[claw.num_output_times].state.get_q_global()
@@ -16,7 +17,6 @@ def error(test_name,**kwargs):
         return broadcast_from_rank0(None)
     density_test = q[0].reshape([-1])
     dx = claw.solution.domain.grid.delta[0]
-    assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     density_expected = expected_sols_dict[test_name]
     diff_L1 = dx*np.sum(np.abs(density_test-density_expected))
     return broadcast_from_rank0(diff_L1)

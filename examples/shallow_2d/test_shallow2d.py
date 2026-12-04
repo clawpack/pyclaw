@@ -9,6 +9,7 @@ path_expected_sols = os.path.join(thisdir,'expected_sols.npy')
 expected_sols_dict = np.load(path_expected_sols,allow_pickle=True).item()
 
 def error(test_name,**kwargs):
+    assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     if "dambreak" in test_name:
         claw = radial_dam_break.setup(**kwargs)
     elif "sill" in test_name:
@@ -21,7 +22,6 @@ def error(test_name,**kwargs):
         return broadcast_from_rank0(None)
     test_depth = q[0].reshape([-1])
     dx,dy = claw.solution.domain.grid.delta
-    assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     expected_depth = expected_sols_dict[test_name]
     diff_L1 = dx*dy*np.sum(np.abs(test_depth-expected_depth))
     return broadcast_from_rank0(diff_L1)

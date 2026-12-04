@@ -9,6 +9,7 @@ path_expected_sols = os.path.join(thisdir,'expected_sols.npy')
 expected_sols_dict = np.load(path_expected_sols,allow_pickle=True).item()
 
 def error(test_name,**kwargs):
+    assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     """
     Compute L1 norm of difference between test and expected
     solutions in the physical domain.
@@ -21,7 +22,6 @@ def error(test_name,**kwargs):
         return broadcast_from_rank0(None)
     qtest = qtest.reshape([-1])
 
-    assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     qexpected = expected_sols_dict[test_name]
 
     # Nodes of the global grid (under PetClaw, state.grid is only the local part)

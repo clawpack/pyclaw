@@ -8,6 +8,7 @@ path_expected_sols = os.path.join(thisdir,'expected_sols.npy')
 expected_sols_dict = np.load(path_expected_sols,allow_pickle=True).item()
 
 def error(test_name,**kwargs):
+    assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     """
     Compute difference between initial and final solutions.
     This should vanish due to the periodic boundary conditions
@@ -23,7 +24,6 @@ def error(test_name,**kwargs):
     qtest = qtest.reshape([-1])
     dx = claw.solution.domain.grid.delta[0]
 
-    assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     qexpected = expected_sols_dict[test_name]
     
     diff = dx*np.sum(np.abs(qtest-qexpected))
