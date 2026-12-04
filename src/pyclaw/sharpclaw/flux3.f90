@@ -37,6 +37,7 @@ subroutine flux3(q,dq,aux,dt,cfl,t,num_aux,num_eqn,num_ghost,maxnx,mx,my,mz,rpn3
     double precision :: dq1d(num_eqn,1-num_ghost:maxnx+num_ghost)
     
     cfl = 0.d0
+    dq(:,:,:,:) = 0.d0
 
     ! perform x-sweeps
     ! ==================
