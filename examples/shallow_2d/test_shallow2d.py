@@ -27,17 +27,20 @@ def error(test_name,**kwargs):
     return broadcast_from_rank0(diff_L1)
 
 class TestShallowWater2D:
-    @pytest.mark.petsc_xfail(reason="PetClaw result on 4 ranks differs from serial; https://github.com/clawpack/pyclaw/issues/781")
-    def test_radialdambreak(self, use_petsc):
-        solver_types = ['classic','sharpclaw']
-        riemann_solvers = ['hlle','roe']
+    _classic_xfail = pytest.mark.petsc_xfail(
+        reason="PetClaw result on 4 ranks differs from serial; https://github.com/clawpack/pyclaw/issues/781")
 
-        for solver_type in solver_types:
-            for riemann_solver in riemann_solvers:
-                test_name = f'radialdambreak_{solver_type}_{riemann_solver}'
-                err = error(test_name=test_name, solver_type=solver_type,
-                            riemann_solver=riemann_solver, disable_output=True, use_petsc=use_petsc)
-                assert err<1e-5, f"Test {test_name} failed"
+    @pytest.mark.parametrize("solver_type, riemann_solver", [
+        pytest.param('classic', 'hlle', marks=_classic_xfail),
+        pytest.param('classic', 'roe', marks=_classic_xfail),
+        ('sharpclaw', 'hlle'),
+        ('sharpclaw', 'roe'),
+    ])
+    def test_radialdambreak(self, solver_type, riemann_solver, use_petsc):
+        test_name = f'radialdambreak_{solver_type}_{riemann_solver}'
+        err = error(test_name=test_name, solver_type=solver_type,
+                    riemann_solver=riemann_solver, disable_output=True, use_petsc=use_petsc)
+        assert err<1e-5, f"Test {test_name} failed"
         
     @pytest.mark.petsc_xfail(reason="PetClaw result differs from serial, even on 1 rank; https://github.com/clawpack/pyclaw/issues/781")
     def test_sill(self, use_petsc):
