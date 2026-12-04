@@ -1,4 +1,5 @@
 from . import psystem_2d
+import glob
 import numpy as np
 import os
 
@@ -15,6 +16,16 @@ class TestPsystem2D:
         test_state = claw.solution.state
         gauge_files = test_state.grid.gauge_files
         test_gauge_data_mem = test_state.gauge_data
+        # Under PetClaw each rank has only the gauges in its part of the
+        # domain.  Check that together the ranks have all of them, before any
+        # rank-local assertion can put the ranks out of step.
+        num_gauges = len(gauge_files)
+        if use_petsc:
+            from petsc4py import PETSc
+            num_gauges = PETSc.COMM_WORLD.tompi4py().allreduce(num_gauges)
+        num_expected = len(glob.glob(os.path.join(thisdir, 'verify_gauge*.txt')))
+        assert num_gauges == num_expected, \
+            f'{num_gauges} gauges in all, expected {num_expected}.'
         expected_gauges=[]
         for i, gauge in enumerate(gauge_files):
             test_gauge_data_io = np.loadtxt(gauge.name)
