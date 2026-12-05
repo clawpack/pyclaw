@@ -1,6 +1,6 @@
 import numpy as np
 from pytest import importorskip
-from clawpack.pyclaw.util import broadcast_from_rank0
+from clawpack.pyclaw.util import get_q_global_all_ranks
 import os
 import subprocess
 
@@ -20,12 +20,9 @@ class TestEulerGravity3D:
                                          disable_output=True,mx=80, my=80, mz=80, tfinal=1.0, num_output_times=1,
                                          use_petsc=use_petsc)
         claw.run()
-        test_q=claw.solution.state.get_q_global()
-        if test_q is None:  # PetClaw on an MPI rank other than 0
-            test_err = broadcast_from_rank0(None)
-        else:
-            nx = np.size(test_q,1)
-            test_density = np.reshape(test_q[0,nx//2,:,:],np.size(test_q[0,nx//2,:,:]),order='F')
-            test_err = broadcast_from_rank0(np.linalg.norm(expected_density-test_density))
+        test_q=get_q_global_all_ranks(claw.solution.state)
+        nx = np.size(test_q,1)
+        test_density = np.reshape(test_q[0,nx//2,:,:],np.size(test_q[0,nx//2,:,:]),order='F')
+        test_err = np.linalg.norm(expected_density-test_density)
         assert test_err<1e-6
     

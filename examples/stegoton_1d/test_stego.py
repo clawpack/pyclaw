@@ -1,5 +1,5 @@
 from . import stegoton
-from clawpack.pyclaw.util import broadcast_from_rank0
+from clawpack.pyclaw.util import get_q_global_all_ranks
 import numpy as np
 from pytest import importorskip
 import os
@@ -12,14 +12,12 @@ def error(test_name,**kwargs):
     assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     claw = stegoton.setup(tfinal=50.0, outdir=None, **kwargs)
     claw.run()
-    q = claw.frames[claw.num_output_times].state.get_q_global()
-    if q is None:  # PetClaw on an MPI rank other than 0
-        return broadcast_from_rank0(None)
+    q = get_q_global_all_ranks(claw.frames[claw.num_output_times].state)
     strain_test = q[0].reshape([-1])
-    dx = claw.solution.domain.grid.delta[0]
+    dx = claw.solution.domain.patch.delta[0]
     strain_expected = expected_sols_dict[test_name]
     diff_L1 = dx*np.sum(np.abs(strain_test-strain_expected))
-    return broadcast_from_rank0(diff_L1)
+    return diff_L1
 
 class TestStegoton1D:
     def test_fortran_classic(self, use_petsc):

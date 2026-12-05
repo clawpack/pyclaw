@@ -1,5 +1,5 @@
 from . import advection_1d
-from clawpack.pyclaw.util import broadcast_from_rank0
+from clawpack.pyclaw.util import get_q_global_all_ranks
 import numpy as np
 from clawpack.pyclaw.util import check_diff
 import os
@@ -14,16 +14,14 @@ def error(**kwargs):
     claw.run()
 
     # tests are done across the entire domain of q normally
-    q0 = claw.frames[0].state.get_q_global()
-    qfinal = claw.frames[claw.num_output_times].state.get_q_global()
-    if q0 is None:  # PetClaw on an MPI rank other than 0
-        return broadcast_from_rank0(None)
+    q0 = get_q_global_all_ranks(claw.frames[0].state)
+    qfinal = get_q_global_all_ranks(claw.frames[claw.num_output_times].state)
 
     q0 = q0.reshape([-1])
     qfinal = qfinal.reshape([-1])
-    dx = claw.solution.domain.grid.delta[0]
+    dx = claw.solution.domain.patch.delta[0]
     diff = dx*np.sum(np.abs(qfinal-q0))
-    return broadcast_from_rank0(diff)
+    return diff
 
 
 class TestAdvection1D:

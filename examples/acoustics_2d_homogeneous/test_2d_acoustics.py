@@ -1,5 +1,5 @@
 from . import acoustics_2d
-from clawpack.pyclaw.util import broadcast_from_rank0
+from clawpack.pyclaw.util import get_q_global_all_ranks
 import numpy as np
 from clawpack.pyclaw.util import check_diff
 import os
@@ -9,14 +9,12 @@ def check_error(data_filename,**kwargs):
     claw = acoustics_2d.setup(disable_output=True,**kwargs)
     claw.run()
 
-    q = claw.frames[-1].state.get_q_global()
-    if q is None:  # PetClaw on an MPI rank other than 0
-        return broadcast_from_rank0(None)
+    q = get_q_global_all_ranks(claw.frames[-1].state)
     test_pressure = q[0,:,:]
     thisdir = os.path.dirname(__file__)
     expected_pressure = np.loadtxt(os.path.join(thisdir,data_filename))
-    return broadcast_from_rank0(check_diff(expected_pressure, test_pressure, reltol=1e-3,
-                                           delta=claw.solution.grid.delta))
+    return check_diff(expected_pressure, test_pressure, reltol=1e-3,
+                      delta=claw.solution.patch.delta)
 
 
 class TestAcoustics2D:

@@ -1,5 +1,5 @@
 from . import advection_2d
-from clawpack.pyclaw.util import broadcast_from_rank0
+from clawpack.pyclaw.util import get_q_global_all_ranks
 import numpy as np
 import os
 
@@ -11,15 +11,13 @@ def error(test_name,**kwargs):
     assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     claw = advection_2d.setup(outdir=None,**kwargs)
     claw.run()
-    qtest = claw.frames[claw.num_output_times].state.get_q_global()
-    if qtest is None:  # PetClaw on an MPI rank other than 0
-        return broadcast_from_rank0(None)
+    qtest = get_q_global_all_ranks(claw.frames[claw.num_output_times].state)
     qtest = qtest.reshape([-1])
-    dx = claw.solution.domain.grid.delta[0]
-    dy = claw.solution.domain.grid.delta[1]
+    dx = claw.solution.domain.patch.delta[0]
+    dy = claw.solution.domain.patch.delta[1]
     qexpected = expected_sols_dict[test_name]
     diff_L1 = dx*dy*np.sum(np.abs(qtest-qexpected))
-    return broadcast_from_rank0(diff_L1)
+    return diff_L1
 
 class TestAdvection2D:
     def test_classic_dimensional_split(self, use_petsc):

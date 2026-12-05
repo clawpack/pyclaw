@@ -1,5 +1,5 @@
 from . import shock_bubble, shocktube, Sedov
-from clawpack.pyclaw.util import broadcast_from_rank0
+from clawpack.pyclaw.util import get_q_global_all_ranks
 import numpy as np
 from pytest import importorskip
 import os
@@ -17,14 +17,12 @@ def error(test_name,**kwargs):
     else:
         raise ValueError(f"Test name {test_name} not recognized")
     claw.run()
-    q = claw.frames[claw.num_output_times].state.get_q_global()
-    if q is None:  # PetClaw on an MPI rank other than 0
-        return broadcast_from_rank0(None)
+    q = get_q_global_all_ranks(claw.frames[claw.num_output_times].state)
     density_test = q[0].reshape([-1])
     density_expected = expected_sols_dict[test_name]
-    dx,dy,dz = claw.solution.domain.grid.delta
+    dx,dy,dz = claw.solution.domain.patch.delta
     diff_L1 = dx*dy*dz*np.sum(np.abs(density_test-density_expected))
-    return broadcast_from_rank0(diff_L1)
+    return diff_L1
 
 class TestEuler3D:
     def test_shocktube(self, use_petsc):

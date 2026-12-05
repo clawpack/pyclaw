@@ -1,5 +1,5 @@
 from . import radial_dam_break, sill
-from clawpack.pyclaw.util import broadcast_from_rank0
+from clawpack.pyclaw.util import get_q_global_all_ranks
 import numpy as np
 import pytest
 import os
@@ -17,18 +17,17 @@ def error(test_name,**kwargs):
     else:
         raise ValueError(f"Test name {test_name} not recognized")
     claw.run()
-    q = claw.frames[claw.num_output_times].state.get_q_global()
-    if q is None:  # PetClaw on an MPI rank other than 0
-        return broadcast_from_rank0(None)
+    q = get_q_global_all_ranks(claw.frames[claw.num_output_times].state)
     test_depth = q[0].reshape([-1])
-    dx,dy = claw.solution.domain.grid.delta
+    dx,dy = claw.solution.domain.patch.delta
     expected_depth = expected_sols_dict[test_name]
     diff_L1 = dx*dy*np.sum(np.abs(test_depth-expected_depth))
-    return broadcast_from_rank0(diff_L1)
+    return diff_L1
 
 class TestShallowWater2D:
     _classic_xfail = pytest.mark.petsc_xfail(
-        reason="PetClaw result on 4 ranks differs from serial; https://github.com/clawpack/pyclaw/issues/781")
+        reason="PetClaw result on 4 ranks differs from serial; https://github.com/clawpack/pyclaw/issues/781",
+        ranks=4)
 
     @pytest.mark.parametrize("solver_type, riemann_solver", [
         pytest.param('classic', 'hlle', marks=_classic_xfail),

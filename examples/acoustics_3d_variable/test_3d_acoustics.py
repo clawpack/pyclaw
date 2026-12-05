@@ -1,4 +1,4 @@
-from clawpack.pyclaw.util import broadcast_from_rank0
+from clawpack.pyclaw.util import get_q_global_all_ranks
 import os
 from itertools import chain
 import numpy as np
@@ -10,14 +10,12 @@ def check_error(**kwargs):
     claw = acoustics_3d_interface.setup(problem='homogeneous',mx=128,my=8,mz=8,disable_output=True,**kwargs)
     claw.run()
 
-    q_final = claw.frames[-1].state.get_q_global()
-    q_initial = claw.frames[0].state.get_q_global()
-    if q_final is None:  # PetClaw on an MPI rank other than 0
-        return broadcast_from_rank0(None)
+    q_final = get_q_global_all_ranks(claw.frames[-1].state)
+    q_initial = get_q_global_all_ranks(claw.frames[0].state)
     test_pressure = q_final[0,:,:,:]
     expected_pressure = q_initial[0,:,:,:]
-    return broadcast_from_rank0(check_diff(expected_pressure, test_pressure, reltol=1e-1,
-                                           delta=claw.solution.grid.delta))
+    return check_diff(expected_pressure, test_pressure, reltol=1e-1,
+                      delta=claw.solution.patch.delta)
 
 
 class TestAcoustics3D:
