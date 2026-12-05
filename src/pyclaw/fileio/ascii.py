@@ -42,7 +42,9 @@ def write(solution, frame, path, file_prefix='fort', write_aux=False,
        the header of each patch in fort.q and fort.a.  ``default = None``,
        which uses :func:`write_patch_header`.
      - *file_format_label* - (string) Format name recorded in the fort.t
-       file, which :meth:`Solution.read` uses to choose a reader.
+       file, which :meth:`Solution.read` uses to choose a reader.  Set it
+       only together with a matching *patch_header_writer*, as format
+       wrappers such as :mod:`clawpack.forestclaw.fileio.ascii` do.
        ``default = 'ascii'``
     """
     # Write fort.txxxx file

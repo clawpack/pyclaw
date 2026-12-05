@@ -58,6 +58,10 @@ def test_forestclaw_format_recorded(tmp_path):
     _forestclaw_solution().write(0, path=str(tmp_path),
                                  file_format='forestclaw')
 
+    with open(os.path.join(str(tmp_path), 'fort.t0000')) as f:
+        file_format_line = f.readlines()[-1]
+    assert file_format_line.split() == ['forestclaw', 'file_format']
+
     read_sol = Solution(0, path=str(tmp_path))
     assert read_sol.states[0].patch.block_number == 2
     assert read_sol.states[0].patch.mpi_rank == 3

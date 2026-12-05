@@ -1,4 +1,5 @@
 # Unreleased
+- Importing `clawpack.forestclaw.fileio` no longer changes how `clawpack.pyclaw.fileio.ascii` reads and writes patch headers for the rest of the session. ForestClaw-format output written by PyClaw now records `forestclaw` instead of `ascii` in `fort.t`; such files written by earlier versions record `ascii` and are misread without any error message. Changing that line of `fort.t` to `forestclaw` makes them readable.
 - Removed `clawpack.pyclaw.IOTest`, a test class that was imported into the package namespace; the test class is now `clawpack.pyclaw.tests.test_io.TestIO`.
 
 # 5.8.1 release
