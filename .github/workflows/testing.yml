@@ -243,7 +243,7 @@ jobs:
         pip install --no-build-isolation --no-deps --editable .
 
     - name: Test with pytest on 4 MPI ranks
-      # The tests take about 20 s; this limits the cost of an MPI hang.
+      # The tests take less than a minute; this limits the cost of an MPI hang.
       timeout-minutes: 5
       run: |
         cd ${{ env.CLAW }}/pyclaw
