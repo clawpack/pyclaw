@@ -15,7 +15,8 @@ from clawpack.pyclaw.util import read_data_line
 logger = logging.getLogger('pyclaw.fileio')
 
 def write(solution, frame, path, file_prefix='fort', write_aux=False,
-                    options={}, write_p=False):
+                    options={}, write_p=False, patch_header_writer=None,
+                    file_format_label='ascii'):
     r"""
     Write out ascii data file
     
@@ -35,8 +36,16 @@ def write(solution, frame, path, file_prefix='fort', write_aux=False,
      - *file_prefix* - (string) Prefix for the file name.  ``default = 'fort'``
      - *write_aux* - (bool) Boolean controlling whether the associated 
        auxiliary array should be written out.  ``default = False``
-     - *options* - (dict) Dictionary of optional arguments dependent on 
+     - *options* - (dict) Dictionary of optional arguments dependent on
        the format being written.  ``default = {}``
+     - *patch_header_writer* - (func) Function ``f(file, patch)`` that writes
+       the header of each patch in fort.q and fort.a.  ``default = None``,
+       which uses :func:`write_patch_header`.
+     - *file_format_label* - (string) Format name recorded in the fort.t
+       file, which :meth:`Solution.read` uses to choose a reader.  Set it
+       only together with a matching *patch_header_writer*, as format
+       wrappers such as :mod:`clawpack.forestclaw.fileio.ascii` do.
+       ``default = 'ascii'``
     """
     # Write fort.txxxx file
     file_name = '%s.t%s' % (file_prefix,str(frame).zfill(4))
@@ -47,13 +56,16 @@ def write(solution, frame, path, file_prefix='fort', write_aux=False,
         f.write("%5i                  num_aux\n" % solution.num_aux)
         f.write("%5i                  num_dim\n" % solution.domain.num_dim)
         f.write("%5i                  num_ghost\n" % 0)
-        f.write("%s                  file_format\n" % "ascii")
+        f.write("%s                  file_format\n" % file_format_label)
+
+    if patch_header_writer is None:
+        patch_header_writer = write_patch_header
 
     # Write fort.qxxxx file
     file_name = '%s.q%s' % (file_prefix,str(frame).zfill(4))
     with open(os.path.join(path,file_name),'w') as q_file:
         for state in solution.states:
-            write_patch_header(q_file,state.patch)
+            patch_header_writer(q_file,state.patch)
             if write_p:
                 q = state.p
             else:
@@ -65,7 +77,7 @@ def write(solution, frame, path, file_prefix='fort', write_aux=False,
         file_name = '%s.a%s' % (file_prefix,str(frame).zfill(4))
         with open(os.path.join(path,file_name),'w') as aux_file:
             for state in solution.states:
-                write_patch_header(aux_file,state.patch)
+                patch_header_writer(aux_file,state.patch)
                 write_array(aux_file,state.patch,state.aux)
 
     # Write fort.pklxxxx file
@@ -127,7 +139,7 @@ def write_array(f,patch,q):
 
 
 def read(solution,frame,path='./',file_prefix='fort',read_aux=False,
-                options={}):
+                options={}, patch_header_reader=None):
     r"""
     Read in a frame of ascii formatted files, and enter the data into the
     solution object.
@@ -145,9 +157,14 @@ def read(solution,frame,path='./',file_prefix='fort',read_aux=False,
        ``default = 'fort'``
      - *read_aux* (bool) Whether or not an auxiliary file will try to be read 
        in.  ``default = False``
-     - *options* - (dict) Dictionary of optional arguments dependent on 
+     - *options* - (dict) Dictionary of optional arguments dependent on
        the format being read in.  ``default = {}``
+     - *patch_header_reader* - (func) Function ``f(file, num_dim)`` that reads
+       the header of each patch in fort.q and fort.a and returns a new
+       patch.  ``default = None``, which uses :func:`read_patch_header`.
     """
+    if patch_header_reader is None:
+        patch_header_reader = read_patch_header
 
     pickle_filename = os.path.join(path, '%s.pkl' % file_prefix) + str(frame).zfill(4)
     problem_data = None
@@ -177,7 +194,7 @@ def read(solution,frame,path='./',file_prefix='fort',read_aux=False,
         # Loop through every patch setting the appropriate information
         for m in range(nstates):
             # Read header for this patch
-            patch = read_patch_header(f, num_dim)
+            patch = patch_header_reader(f, num_dim)
 
             # Construct state
             state= pyclaw.state.State(patch,num_eqn,num_aux)
@@ -223,7 +240,7 @@ def read(solution,frame,path='./',file_prefix='fort',read_aux=False,
         with open(fname,'r') as f:
             for state in solution.states:
                 patch = state.patch
-                aux_patch = read_patch_header(f, num_dim)
+                aux_patch = patch_header_reader(f, num_dim)
 
                 # Read patch header and check that it matches that from fort.qxxxx
                 assert patch.level == aux_patch.level, \

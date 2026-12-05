@@ -7,8 +7,8 @@ thisdir = os.path.dirname(__file__)
 
 
 class TestPsystem2D:
-    def test_psystem2d_gauges(self, use_petsc):
-        tempdir = os.path.join(thisdir,'_for_temp_pyclaw_test')
+    def test_psystem2d_gauges(self, use_petsc, tmp_path):
+        tempdir = str(tmp_path)
         claw = psystem_2d.setup(kernel_language='Fortran',solver_type='classic', 
                                  outdir=tempdir, cells_per_layer=6, tfinal=1.,
                                  use_petsc=use_petsc)

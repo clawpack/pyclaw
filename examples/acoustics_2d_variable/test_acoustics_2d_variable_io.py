@@ -1,4 +1,4 @@
-def test_acoustics_2d_variable_io():
+def test_acoustics_2d_variable_io(tmp_path):
     """Test I/O on variable-coefficient 2D acoustics application"""
     import os
     from . import acoustics_2d_interface
@@ -52,7 +52,6 @@ def test_acoustics_2d_variable_io():
         else:
             return
     
-    tempdir = os.path.join(thisdir,'_io_test_results')
-    claw = acoustics_2d_interface.setup(outdir=tempdir,num_cells=(50,50))
+    claw = acoustics_2d_interface.setup(outdir=str(tmp_path),num_cells=(50,50))
     claw.run()
     verify_acoustics_io(claw)

@@ -8,14 +8,39 @@ import numpy as np
 # import clawpack.forestclaw as forestclaw
 from clawpack import forestclaw
 
-from .. import Dimension, Patch
-from clawpack.pyclaw.fileio.ascii import write
-from clawpack.pyclaw.fileio.ascii import read
+from clawpack.pyclaw.fileio import ascii as pyclaw_ascii
 from clawpack.pyclaw.util import read_data_line
 
 
 
 logger = logging.getLogger('pyclaw.fileio')
+
+
+def write(solution, frame, path, file_prefix='fort', write_aux=False,
+          options={}, write_p=False):
+    r"""Write a solution in ForestClaw ASCII format.
+
+    Same as :func:`clawpack.pyclaw.fileio.ascii.write`, except that each patch
+    header also contains the block number and MPI rank, and the fort.t file
+    records the format as ``forestclaw``.
+    """
+    pyclaw_ascii.write(solution, frame, path, file_prefix=file_prefix,
+                       write_aux=write_aux, options=options, write_p=write_p,
+                       patch_header_writer=write_patch_header,
+                       file_format_label='forestclaw')
+
+
+def read(solution, frame, path='./', file_prefix='fort', read_aux=False,
+         options={}):
+    r"""Read a solution in ForestClaw ASCII format.
+
+    Same as :func:`clawpack.pyclaw.fileio.ascii.read`, except that each patch
+    header is read with :func:`read_patch_header`, which also reads the block
+    number and MPI rank.
+    """
+    pyclaw_ascii.read(solution, frame, path=path, file_prefix=file_prefix,
+                      read_aux=read_aux, options=options,
+                      patch_header_reader=read_patch_header)
 
 
 def write_patch_header(f, patch):
@@ -79,9 +104,3 @@ def read_patch_header(f, num_dim):
     patch.mpi_rank = mpi_rank
 
     return patch
-
-# # Replace the ascii module functions with those defined above
-# # ascii.read_patch_header = read_patch_header
-# # ascii.write_patch_header = write_patch_header
-# read = ascii.read
-# write = ascii.write

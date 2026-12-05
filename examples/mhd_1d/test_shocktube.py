@@ -5,7 +5,7 @@ def test_shocktube(use_petsc):
     import numpy as np
     import os
     from . import shocktube
-    from clawpack.riemann.mhd_1D_constants import B_2, B_3
+    from clawpack.riemann.mhd_roe_1D_constants import B_2, B_3
     from clawpack.pyclaw.util import broadcast_from_rank0
 
     claw = shocktube.setup(kernel_language='Fortran', use_petsc=use_petsc)

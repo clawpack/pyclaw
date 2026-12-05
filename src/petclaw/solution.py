@@ -20,7 +20,11 @@ class Solution(Solution):
                     raise ImportError("petsc4py is required for reading petsc format files, but petsc4py could not be imported.")
                 raise e
         elif file_format == 'hdf5':
-            return fileio.hdf5.read
+            # Import the submodule directly so that if it cannot be imported
+            # (e.g. h5py or mpi4py is missing), the real error is raised
+            # instead of being swallowed by clawpack.petclaw.fileio.__init__.
+            from clawpack.petclaw.fileio import hdf5
+            return hdf5.read
         else:
             raise ValueError("File format %s not supported." % file_format)
 
@@ -29,6 +33,7 @@ class Solution(Solution):
         if 'petsc' in file_format:
             return fileio.petsc.write
         elif 'hdf5' in file_format:
-            return fileio.hdf5.write
+            from clawpack.petclaw.fileio import hdf5
+            return hdf5.write
         else:
             raise ValueError("File format %s not supported." % file_format)
