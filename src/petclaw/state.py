@@ -266,6 +266,7 @@ class State(clawpack.pyclaw.State):
         
         scatter.destroy()
         q0Vec.destroy()
+        q_natural.destroy()
 
         return q0
 
@@ -288,6 +289,7 @@ class State(clawpack.pyclaw.State):
         
         scatter.destroy()
         aux0Vec.destroy()
+        aux_natural.destroy()
 
         return aux0
 
