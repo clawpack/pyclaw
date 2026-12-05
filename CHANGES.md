@@ -1,4 +1,8 @@
 # Unreleased
+- The example tests can be run with PetClaw under MPI again: `mpiexec -n 4 python -m pytest --petsc` in the `pyclaw` directory (see `conftest.py`). CI runs them on 4 ranks.
+- PetClaw works with petsc4py 3.26, which removed `PETSc.DA`, `DM.createGlobalVector`, `DM.createLocalVector` and `PETSc.Viewer.Mode`.
+- New functions `broadcast_from_rank0`, `get_q_global_all_ranks` and `get_aux_global_all_ranks` in `clawpack.pyclaw.util`, for tests that run on several MPI ranks.
+- The examples `advection_1d/advection_1d_nonunif.py` and `shallow_2d/sill.py` now use PetClaw when called with `use_petsc=True`; before, they ran PyClaw.
 - Importing `clawpack.forestclaw.fileio` no longer changes how `clawpack.pyclaw.fileio.ascii` reads and writes patch headers for the rest of the session. ForestClaw-format output written by PyClaw now records `forestclaw` instead of `ascii` in `fort.t`; such files written by earlier versions record `ascii` and are misread without any error message. Changing that line of `fort.t` to `forestclaw` makes them readable.
 - Removed `clawpack.pyclaw.IOTest`, a test class that was imported into the package namespace; the test class is now `clawpack.pyclaw.tests.test_io.TestIO`.
 
