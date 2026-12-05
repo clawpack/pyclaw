@@ -9,24 +9,38 @@ take the fixture are run.  This is meant to be run under MPI, for example::
 
     mpirun -n 4 python -m pytest --petsc
 
+Run it from this directory.  To run a single file or directory, add
+``--rootdir=.``; otherwise pytest takes that path as its root directory, does
+not load this file, and rejects ``--petsc``.
+
 In that mode every rank runs every selected test, so all ranks must make the
 same collective calls (such as ``State.get_q_global``) in the same order.
 ``get_q_global`` returns the global array on rank 0 and None on the other
-ranks.  The tests therefore compute their error on rank 0 and pass it through
-``clawpack.pyclaw.util.broadcast_from_rank0``, so that every rank makes the
-same assertions; otherwise a failure on rank 0 alone (for example inside a
-loop over several runs) would leave the ranks out of step.
+ranks.  The tests therefore use
+``clawpack.pyclaw.util.get_q_global_all_ranks``, which returns the array on
+every rank, and do the same computation on every rank with global quantities
+(``patch.delta``, not the rank-local ``grid.delta``).  Then every rank makes
+the same assertions, and an error in that computation is raised on every
+rank.  If only rank 0 failed or raised, the ranks would get out of step and
+the run would hang or abort.
 
-A test marked ``@pytest.mark.petsc_xfail(reason=...)`` is a strict expected
-failure when run with ``--petsc``, and an ordinary test otherwise.  Only an
-AssertionError counts as the expected failure.  Because it is strict, the run
-fails once the test passes, so the marker gets removed.
+Tests that write output under ``--petsc`` should write it to
+``shared_tmp_path``, which is the same directory on every rank; PetClaw opens
+its output files collectively, which fails if ranks pass different paths.
 
-The current ``petsc_xfail`` markers assume 4 ranks, as in CI.  Some of the
-differences from the serial results occur only when the domain is split in x
-(see https://github.com/clawpack/pyclaw/issues/781), so with another number
-of ranks some marked tests pass, and strict mode reports them as failures.
+A test marked ``@pytest.mark.petsc_xfail(reason=...)`` is an expected failure
+when run with ``--petsc``, and an ordinary test otherwise.  Only an
+AssertionError counts as the expected failure.  The expected failure is
+strict, so that the run fails once the test passes and the marker gets
+removed.  Some of the differences from the serial results depend on how the
+domain is split between ranks (see
+https://github.com/clawpack/pyclaw/issues/781).  For those, give the rank
+counts on which the test is known to fail, for example ``ranks=4`` (as in CI)
+or ``ranks=(2, 4)``; with another number of ranks the expected failure is not
+strict, so the test may pass or fail.
 """
+import sys
+
 import pytest
 
 
@@ -40,7 +54,9 @@ def pytest_addoption(parser):
 def pytest_configure(config):
     config.addinivalue_line(
         "markers",
-        "petsc_xfail(reason): strict expected failure when run with --petsc")
+        "petsc_xfail(reason, ranks=None): expected failure when run with "
+        "--petsc; strict unless ranks is given and differs from the number "
+        "of MPI ranks")
     if config.getoption("--petsc"):
         # Fail immediately, rather than in every test, if PETSc or MPI is
         # missing.  Importing mpi4py.MPI (not just mpi4py) loads the MPI
@@ -67,12 +83,17 @@ class _ImmediateFailureReport:
     def pytest_runtest_logreport(self, report):
         if not report.failed:
             return
+        lines = ["", f"===== [rank {self.rank}] {report.nodeid} "
+                     f"failed during {report.when} ====="]
+        lines += [f"[rank {self.rank}] {line}"
+                  for line in report.longreprtext.splitlines()]
         terminal = self.config.pluginmanager.get_plugin("terminalreporter")
-        terminal.write_line("")
-        terminal.write_line(f"===== [rank {self.rank}] {report.nodeid} "
-                            f"failed during {report.when} =====")
-        for line in report.longreprtext.splitlines():
-            terminal.write_line(f"[rank {self.rank}] {line}")
+        if terminal is None:
+            # For example with "-p no:terminal".  Still report the failure.
+            print("\n".join(lines), file=sys.stderr, flush=True)
+            return
+        for line in lines:
+            terminal.write_line(line)
         terminal.flush()
 
 
@@ -86,20 +107,46 @@ def pytest_collection_modifyitems(config, items):
     if deselected:
         config.hook.pytest_deselected(items=deselected)
         items[:] = selected
+    from mpi4py import MPI
+    num_ranks = MPI.COMM_WORLD.Get_size()
     for item in items:
         marker = item.get_closest_marker("petsc_xfail")
         if marker is not None:
+            reason, ranks = _petsc_xfail_args(*marker.args, **marker.kwargs)
             # raises=AssertionError: any other error (for example an
             # incompatible petsc4py) is still reported as a failure.
             item.add_marker(pytest.mark.xfail(
-                strict=True, raises=AssertionError,
-                reason=marker.kwargs["reason"]))
+                strict=(ranks is None or num_ranks in ranks),
+                raises=AssertionError, reason=reason))
+
+
+def _petsc_xfail_args(reason, ranks=None):
+    """Return the arguments of a ``petsc_xfail`` marker, with ``ranks`` as a
+    tuple or None."""
+    if isinstance(ranks, int):
+        ranks = (ranks,)
+    return reason, ranks
 
 
 @pytest.fixture
 def use_petsc(request):
     """True when pytest was run with ``--petsc``; False otherwise."""
     return request.config.getoption("--petsc")
+
+
+@pytest.fixture
+def shared_tmp_path(request, tmp_path):
+    """A temporary directory (as a str) that is the same on every MPI rank.
+
+    pytest's ``tmp_path`` is a different directory on each rank.  With
+    ``--petsc`` this is the ``tmp_path`` of rank 0, sent to all ranks; this
+    assumes that all ranks see the same file system.  Without ``--petsc`` it
+    is ``str(tmp_path)``.
+    """
+    if not request.config.getoption("--petsc"):
+        return str(tmp_path)
+    from mpi4py import MPI
+    return MPI.COMM_WORLD.bcast(str(tmp_path), root=0)
 
 
 @pytest.hookimpl(hookwrapper=True)
