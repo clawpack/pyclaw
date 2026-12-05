@@ -1,3 +1,6 @@
+# Unreleased
+- Removed `clawpack.pyclaw.IOTest`, a test class that was imported into the package namespace; the test class is now `clawpack.pyclaw.tests.test_io.TestIO`.
+
 # 5.8.1 release
 - Only bugfixes related to compatibility with updates to compilers and other Python packages.
 

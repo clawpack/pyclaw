@@ -40,27 +40,32 @@ def plot_results():
     ip = iplot.Iplot(load_frame,plot_frame)
     ip.plotloop()
 
-solver = pyclaw.ClawSolver2D(riemann.euler_4wave_2D)
-solver.all_bcs = pyclaw.BC.extrap
+def setup():
+    solver = pyclaw.ClawSolver2D(riemann.euler_4wave_2D)
+    solver.all_bcs = pyclaw.BC.extrap
 
-domain = pyclaw.Domain([0.,0.],[1.,1.],[200,200])
-solution = pyclaw.Solution(num_eqn,domain)
-gamma = 1.4
-solution.problem_data['gamma']  = gamma
+    domain = pyclaw.Domain([0.,0.],[1.,1.],[200,200])
+    solution = pyclaw.Solution(num_eqn,domain)
+    gamma = 1.4
+    solution.problem_data['gamma']  = gamma
 
-# Set initial data
-xx,yy = domain.grid.p_centers
-l = xx<0.5; r = xx>=0.5; b = yy<0.5; t = yy>=0.5
-solution.q[density,...] = 2.*l*t + 1.*l*b + 1.*r*t + 3.*r*b
-solution.q[x_momentum,...] = 0.75*t - 0.75*b
-solution.q[y_momentum,...] = 0.5*l  - 0.5*r
-solution.q[energy,...] = 0.5*solution.q[density,...]*(solution.q[x_momentum,...]**2+solution.q[y_momentum,...]**2) + 1./(gamma-1.)
+    # Set initial data
+    xx,yy = domain.grid.p_centers
+    l = xx<0.5; r = xx>=0.5; b = yy<0.5; t = yy>=0.5
+    solution.q[density,...] = 2.*l*t + 1.*l*b + 1.*r*t + 3.*r*b
+    solution.q[x_momentum,...] = 0.75*t - 0.75*b
+    solution.q[y_momentum,...] = 0.5*l  - 0.5*r
+    solution.q[energy,...] = 0.5*solution.q[density,...]*(solution.q[x_momentum,...]**2+solution.q[y_momentum,...]**2) + 1./(gamma-1.)
 
-claw = pyclaw.Controller()
-claw.tfinal = 0.3
-claw.solution = solution
-claw.solver = solver
+    claw = pyclaw.Controller()
+    claw.tfinal = 0.3
+    claw.solution = solution
+    claw.solver = solver
 
-status = claw.run()
+    return claw
 
-#plot_results()
+
+if __name__ == "__main__":
+    from clawpack.pyclaw.util import run_app_from_main
+    claw = run_app_from_main(setup)
+    #plot_results()

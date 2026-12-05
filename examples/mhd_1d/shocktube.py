@@ -18,7 +18,7 @@ e is internal energy.
 This script runs a shock-tube problem, cf. https://doi.org/10.1016/j.jcp.2016.10.034.
 """
 from clawpack import riemann
-from clawpack.riemann.mhd_1D_constants import num_eqn, density, momentum_1, momentum_2, momentum_3, energy, B_1, B_2, B_3
+from clawpack.riemann.mhd_roe_1D_constants import num_eqn, density, momentum_1, momentum_2, momentum_3, energy, B_1, B_2, B_3
 
 gamma = 1.4 # Ratio of specific heats
 

@@ -49,6 +49,7 @@ jobs:
         pip install numpy
         pip install matplotlib #Some imports require matplotlib
         pip install scipy #To not skip tests
+        pip install h5py #To not skip the HDF5 I/O tests
         pip install meson-python ninja pytest
 
     - name: Checkout Clawpack

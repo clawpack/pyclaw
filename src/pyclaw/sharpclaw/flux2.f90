@@ -36,6 +36,7 @@ subroutine flux2(q,dq,aux,dt,cfl,t,num_aux,num_eqn,num_ghost,maxnx,mx,my,rpn2,tf
 ! ==========================================================
 
     cfl = 0.d0
+    dq(:,:,:) = 0.d0
 
     ! perform x-sweeps
     ! ==================
