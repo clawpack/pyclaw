@@ -56,7 +56,7 @@ def write(solution,frame,path='./',file_prefix='claw',write_aux=False,
         # Write metadata
         with open(filenames['metadata'],'wb') as metadata_file:
             # explicitly dumping a dictionary here to help out anybody trying to read the pickle file
-            sol_dict = {'t':solution.t,'num_eqn':solution.num_eqn,'nstates':len(solution.states),
+            sol_dict = {'t':solution.t,'num_eqn':solution.num_eqn,'num_patches':len(solution.states),
                              'num_aux':solution.num_aux,'num_dim':solution.domain.num_dim,
                              'write_aux':write_aux,
                              'problem_data' : solution.problem_data,
@@ -135,10 +135,10 @@ def read(solution,frame,path='./',file_prefix='claw',read_aux=False,options={}):
         print("Error: file " + filenames['metadata'] + " does not exist or is unreadable.")
         raise
 
-    # this dictionary is mostly holding debugging information, only nstates is needed
+    # this dictionary is mostly holding debugging information, only num_patches is needed
     # most of this information is explicitly saved in the individual patches
     value_dict = pickle.load(metadata_file)
-    nstates    = value_dict['nstates']                    
+    num_patches   = _num_patches(value_dict)
     num_dim       = value_dict['num_dim']
     num_aux       = value_dict['num_aux']
     num_eqn       = value_dict['num_eqn']
@@ -155,7 +155,7 @@ def read(solution,frame,path='./',file_prefix='claw',read_aux=False,options={}):
         aux_viewer = set_up_viewers(filenames['aux'],file_format.lower(),PETSc.Viewer.Mode.READ)
 
     patches = []
-    for m in range(nstates):
+    for m in range(num_patches):
         patch_dict = pickle.load(metadata_file)
 
         level   = patch_dict['level']
@@ -193,6 +193,17 @@ def read(solution,frame,path='./',file_prefix='claw',read_aux=False,options={}):
     q_viewer.destroy() # Destroys aux_viewer also
 
 
+def _num_patches(metadata):
+    r"""Return the number of patches recorded in a metadata dictionary.
+
+    Output written by older versions of PyClaw stores this value under the key
+    'nstates'; newer files use 'num_patches'.
+    """
+    if 'num_patches' in metadata:
+        return metadata['num_patches']
+    return metadata['nstates']
+
+
 def read_t(frame,path='./',file_prefix='claw'):
     r"""Read only the petsc.pkl file and return the data
     
@@ -206,7 +217,7 @@ def read_t(frame,path='./',file_prefix='claw'):
      - (list) List of output variables
       - *t* - (int) Time of frame
       - *num_eqn* - (int) Number of equations in the frame
-      - *npatches* - (int) Number of patches
+      - *num_patches* - (int) Number of patches
       - *num_aux* - (int) Auxiliary value in the frame
       - *num_dim* - (int) Number of dimensions in q and aux
     
@@ -226,13 +237,13 @@ def read_t(frame,path='./',file_prefix='claw'):
 
     t      = patch_dict['t']
     num_eqn   = patch_dict['num_eqn']
-    nstates = patch_dict['nstates']                    
+    num_patches = _num_patches(patch_dict)
     num_aux   = patch_dict['num_aux']                    
     num_dim   = patch_dict['num_dim']
 
     f.close()
         
-    return t,num_eqn,nstates,num_aux,num_dim
+    return t,num_eqn,num_patches,num_aux,num_dim
 
 
 def set_up_viewers(filename,file_format,mode):

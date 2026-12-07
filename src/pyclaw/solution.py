@@ -339,7 +339,7 @@ class Solution(object):
         file_format2 = None
         
         try:
-            [t,num_eqn,nstates,num_aux,num_dim,num_ghost,file_format2] = \
+            [t,num_eqn,num_patches,num_aux,num_dim,num_ghost,file_format2] = \
                  read_t(frame,path,file_prefix=file_prefix)
         except:
             pass
