@@ -283,6 +283,51 @@ def check_diff(expected, test, **kwargs):
     else:
         raise Exception('Incorrect use of check_diff verifier, specify tol!')
 
+def broadcast_from_rank0(value):
+    r"""
+    Return the value that ``value`` has on MPI rank 0, on every rank.
+
+    This is for tests that compute a result only on rank 0, for example from
+    ``State.get_q_global()``, which returns None on the other ranks under
+    PetClaw.  When all ranks get the same result, they make the same
+    assertions and stay in step through the remaining collective operations.
+
+    This is a collective operation: every rank must call it, in the same
+    order relative to other collective operations.
+
+    If petsc4py has not been imported or there is only one process, ``value``
+    is returned unchanged.  Otherwise this requires mpi4py.
+    """
+    if 'petsc4py.PETSc' not in sys.modules:
+        return value
+    from petsc4py import PETSc
+    if PETSc.COMM_WORLD.getSize() == 1:
+        return value
+    return PETSc.COMM_WORLD.tompi4py().bcast(value, root=0)
+
+def get_q_global_all_ranks(state):
+    r"""
+    Return a copy of the global q array of ``state`` on every MPI rank.
+
+    ``State.get_q_global()`` returns the array on rank 0 and None on the
+    other ranks under PetClaw.  This broadcasts it, so that tests can do the
+    same computation and make the same assertions on every rank; then an
+    error in that computation is raised on all ranks, and they stay in step.
+    Each rank holds a full copy of the global array, so this is meant for
+    tests, not for large problems.
+
+    This is a collective operation: every rank must call it.
+    """
+    return broadcast_from_rank0(state.get_q_global())
+
+def get_aux_global_all_ranks(state):
+    r"""
+    Return a copy of the global aux array of ``state`` on every MPI rank.
+
+    See :func:`get_q_global_all_ranks`.
+    """
+    return broadcast_from_rank0(state.get_aux_global())
+
 def check_solutions_are_same(sol_a,sol_b):
     assert len(sol_a.states) == len(sol_b.states)
     assert sol_a.t == sol_b.t

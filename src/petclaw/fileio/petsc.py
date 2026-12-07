@@ -76,9 +76,9 @@ def write(solution,frame,path='./',file_prefix='claw',write_aux=False,
 
 
     # Now write data
-    q_viewer = set_up_viewers(filenames['q'],file_format.lower(),PETSc.Viewer.Mode.WRITE)
+    q_viewer = set_up_viewers(filenames['q'],file_format.lower(),PETSc.Viewer.FileMode.WRITE)
     if write_aux:
-        aux_viewer = set_up_viewers(filenames['aux'],file_format.lower(),PETSc.Viewer.Mode.WRITE)
+        aux_viewer = set_up_viewers(filenames['aux'],file_format.lower(),PETSc.Viewer.FileMode.WRITE)
     
     for state in solution.states:
         patch = state.patch
@@ -95,7 +95,12 @@ def write(solution,frame,path='./',file_prefix='claw',write_aux=False,
     q_viewer.flush()
     if write_aux:
         aux_viewer.flush()
-    q_viewer.destroy() # Destroys aux_viewer also
+    # Destroy the viewers explicitly: destroying q_viewer does not destroy
+    # aux_viewer, and destruction is collective, so it should not be left to
+    # garbage collection.
+    q_viewer.destroy()
+    if write_aux:
+        aux_viewer.destroy()
 
 
 def read(solution,frame,path='./',file_prefix='claw',read_aux=False,options={}):
@@ -150,9 +155,9 @@ def read(solution,frame,path='./',file_prefix='claw',read_aux=False,options={}):
         warn('read_aux=True but aux file %s does not exist' % aux_file_path)
         read_aux = False
 
-    q_viewer = set_up_viewers(filenames['q'],file_format.lower(),PETSc.Viewer.Mode.READ)
+    q_viewer = set_up_viewers(filenames['q'],file_format.lower(),PETSc.Viewer.FileMode.READ)
     if read_aux:
-        aux_viewer = set_up_viewers(filenames['aux'],file_format.lower(),PETSc.Viewer.Mode.READ)
+        aux_viewer = set_up_viewers(filenames['aux'],file_format.lower(),PETSc.Viewer.FileMode.READ)
 
     patches = []
     for m in range(nstates):
@@ -190,7 +195,9 @@ def read(solution,frame,path='./',file_prefix='claw',read_aux=False,options={}):
     solution.domain = petclaw.geometry.Domain(patches)
 
     metadata_file.close()
-    q_viewer.destroy() # Destroys aux_viewer also
+    q_viewer.destroy()
+    if read_aux:
+        aux_viewer.destroy()
 
 
 def read_t(frame,path='./',file_prefix='claw'):

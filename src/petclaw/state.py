@@ -30,7 +30,7 @@ class State(clawpack.pyclaw.State):
             raise Exception('You cannot change state.mp after p is initialized.')
         else:
             self._p_da = self._create_DA(mp)
-            self.gpVec = self._p_da.createGlobalVector()
+            self.gpVec = self._p_da.createGlobalVec()
 
     @property
     def mF(self):
@@ -44,7 +44,7 @@ class State(clawpack.pyclaw.State):
             raise Exception('You cannot change state.mp after p is initialized.')
         else:
             self._F_da = self._create_DA(mF)
-            self.gFVec = self._F_da.createGlobalVector()
+            self.gFVec = self._F_da.createGlobalVec()
 
     @property
     def q(self):
@@ -170,8 +170,8 @@ class State(clawpack.pyclaw.State):
         Initializes aux_da, gauxVec and _aux_local_vector.
         """
         self.aux_da = self._create_DA(num_aux,num_ghost)
-        self.gauxVec = self.aux_da.createGlobalVector()
-        self._aux_local_vector = self.aux_da.createLocalVector()
+        self.gauxVec = self.aux_da.createGlobalVec()
+        self._aux_local_vector = self.aux_da.createLocalVec()
  
     def _init_q_da(self,num_eqn,num_ghost=0):
         r"""
@@ -180,8 +180,8 @@ class State(clawpack.pyclaw.State):
         Initializes q_da, gqVec and _q_local_vector.
         """
         self.q_da = self._create_DA(num_eqn,num_ghost)
-        self.gqVec = self.q_da.createGlobalVector()
-        self._q_local_vector = self.q_da.createLocalVector()
+        self.gqVec = self.q_da.createGlobalVec()
+        self._q_local_vector = self.q_da.createLocalVec()
 
     def _create_DA(self,dof,num_ghost=0):
         r"""Returns a PETSc DA and associated global Vec.
@@ -194,29 +194,12 @@ class State(clawpack.pyclaw.State):
         #This works because in solver.qbc() we first call globalToLocal()
         #and then impose the real boundary conditions (if non-periodic).
 
-        if hasattr(PETSc.DA, 'PeriodicType'):
-            if self.num_dim == 1:
-                periodic_type = PETSc.DA.PeriodicType.X
-            elif self.num_dim == 2:
-                periodic_type = PETSc.DA.PeriodicType.XY
-            elif self.num_dim == 3:
-                periodic_type = PETSc.DA.PeriodicType.XYZ
-            else:
-                raise Exception("Invalid number of dimensions")
-
-            DA = PETSc.DA().create(dim=self.num_dim,
-                                          dof=dof,
-                                          sizes=self.patch.num_cells_global,
-                                          periodic_type = periodic_type,
-                                          stencil_width=num_ghost,
-                                          comm=PETSc.COMM_WORLD)
-        else:
-            DA = PETSc.DA().create(dim=self.num_dim,
-                                          dof=dof,
-                                          sizes=self.patch.num_cells_global,
-                                          boundary_type = PETSc.DA.BoundaryType.PERIODIC,
-                                          stencil_width=num_ghost,
-                                          comm=PETSc.COMM_WORLD)
+        DA = PETSc.DMDA().create(dim=self.num_dim,
+                                 dof=dof,
+                                 sizes=self.patch.num_cells_global,
+                                 boundary_type=PETSc.DMDA.BoundaryType.PERIODIC,
+                                 stencil_width=num_ghost,
+                                 comm=PETSc.COMM_WORLD)
 
         return DA
 
@@ -283,6 +266,7 @@ class State(clawpack.pyclaw.State):
         
         scatter.destroy()
         q0Vec.destroy()
+        q_natural.destroy()
 
         return q0
 
@@ -305,6 +289,7 @@ class State(clawpack.pyclaw.State):
         
         scatter.destroy()
         aux0Vec.destroy()
+        aux_natural.destroy()
 
         return aux0
 

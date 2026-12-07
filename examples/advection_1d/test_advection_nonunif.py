@@ -1,4 +1,5 @@
 from . import advection_1d_nonunif
+from clawpack.pyclaw.util import get_q_global_all_ranks
 import numpy as np
 from clawpack.pyclaw.util import check_diff
 import os
@@ -12,23 +13,33 @@ def error(test_name,**kwargs):
     Compute L1 norm of difference between test and expected
     solutions in the physical domain.
     """
+    assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
 
     claw = advection_1d_nonunif.setup(outdir=None,**kwargs)
     claw.run()
-    qtest = claw.frames[claw.num_output_times].state.get_q_global().reshape([-1])
+    qtest = get_q_global_all_ranks(claw.frames[claw.num_output_times].state)
+    qtest = qtest.reshape([-1])
 
-    assert test_name in expected_sols_dict.keys(), f"Test name {test_name} not found in {path_expected_sols}"
     qexpected = expected_sols_dict[test_name]
 
-    physical_nodes = claw.frames[0].state.grid.p_nodes
-    dx=claw.solution.domain.grid.delta[0]
-    comp_nodes = claw.frames[0].state.grid.c_nodes
+    # Nodes of the global grid (under PetClaw, state.grid is only the local part)
+    from clawpack import pyclaw
+    patch = claw.solution.domain.patch
+    x = pyclaw.Dimension(patch.lower_global[0], patch.upper_global[0],
+                         patch.num_cells_global[0], name='x')
+    global_grid = pyclaw.geometry.Grid(x)
+    global_grid.mapc2p = advection_1d_nonunif.mapc2p_nonunif
+    physical_nodes = global_grid.p_nodes
+    dx=claw.solution.domain.patch.delta[0]
+    comp_nodes = global_grid.c_nodes
     jac_mapc2p = np.diff(physical_nodes)/np.diff(comp_nodes)
     return np.sum(abs(dx*jac_mapc2p*(qtest-qexpected)))
 
 class TestAdvectionNonUnif1D:
-    def test_python_classic(self):
-        assert error(test_name="python_classic",kernel_language='Python',solver_type='classic')<1e-6
+    def test_python_classic(self, use_petsc):
+        err = error(test_name="python_classic",kernel_language='Python',solver_type='classic', use_petsc=use_petsc)
+        assert err<1e-6
 
-    def test_fortran_classic(self):
-        assert error(test_name="fortran_classic",kernel_language='Fortran',solver_type='classic')<1e-6
+    def test_fortran_classic(self, use_petsc):
+        err = error(test_name="fortran_classic",kernel_language='Fortran',solver_type='classic', use_petsc=use_petsc)
+        assert err<1e-6

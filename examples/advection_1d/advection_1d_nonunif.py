@@ -36,7 +36,8 @@ def setup(nx=100, kernel_language='Fortran', use_petsc=False, solver_type='class
 
     if use_petsc:
         import clawpack.petclaw as pyclaw
-    from clawpack import pyclaw
+    else:
+        from clawpack import pyclaw
     import clawpack.pyclaw.geometry
 
     if kernel_language == 'Fortran':
@@ -70,7 +71,8 @@ def setup(nx=100, kernel_language='Fortran', use_petsc=False, solver_type='class
 
     # mapping to nonunif grid
     grid1d.mapc2p = mapc2p_nonunif
-    state.aux = np.zeros((1,nx)) # capacity array dx_p/dx_c
+    # capacity array dx_p/dx_c (state.aux was allocated by State, with the
+    # local size under PetClaw)
     state.aux[0,:] = np.diff(grid1d.p_nodes)/np.diff(state.grid.x.nodes)
 
     # Initial data
