@@ -1,10 +1,18 @@
 #!/usr/bin/env python
 
-"""Module contains class definitions related to dealing with gauge data"""
+"""Module contains class definitions related to dealing with gauge data
+
+Run as a script to plot a comparison of the gauges in two output directories::
+
+    python -m clawpack.pyclaw.gauges PATH_A PATH_B [-n ID ...] [-f FIELD ...] [-o DIR]
+
+See :func:`main` for the options.
+"""
 
 # TODO: switch to pathlib for all file handling
 from pathlib import Path
 import os
+import sys
 import argparse
 import warnings
 
@@ -106,8 +114,7 @@ class GaugeSolution(object):
         gauge_file_name = "gauge%s.txt" % str(gauge_id).zfill(5)
         gauge_path = os.path.join(path, gauge_file_name)
         if not os.path.isfile(gauge_path):
-            print('Did not find %s' % gauge_path)
-            file_format = 'binary'
+            raise FileNotFoundError("Gauge file %s not found." % gauge_path)
 
         with open(gauge_path, 'r') as gauge_file:
             # First line
@@ -161,10 +168,9 @@ class GaugeSolution(object):
 
         # Check to see if the gauge file name ID and that inside of the gauge
         # file are the same
-        gauge_file_name = os.path.basename(path)
         if self.id != gauge_id:
-            raise ValueError("Gauge ID requested does not match ID inside ",
-                             "file!")
+            raise ValueError("Gauge id %s requested, but %s contains gauge "
+                             "id %s." % (gauge_id, gauge_path, self.id))
 
         # Read gauge data
 
@@ -210,8 +216,9 @@ class GaugeSolution(object):
 
 
         if num_eqn != self.q.shape[0]:
-            raise ValueError("Number of fields in gauge file does not match",
-                             "recorded number in header.")
+            raise ValueError("Gauge %s: the header gives num_eqn = %s, but "
+                             "the data has %s fields."
+                             % (self.id, num_eqn, self.q.shape[0]))
 
         if len(self.location) == 2:
             # lagrangian gauges only implemented in 2d so far
@@ -302,15 +309,24 @@ class GaugeSolution(object):
 def compare_gauges(paths, gauge_id, fields='all'):
     r"""Make plots comparing gauges in different directories
 
+    For each field the values from both paths are plotted against time.  If
+    the two gauges have exactly the same output times, the absolute difference
+    of the values is plotted next to them; otherwise a warning is issued and
+    the difference is not plotted.
+
     :Input:
      - *paths* (list) List of paths of length 2 pointing to the directories that
        the gauge files are to be taken from.
      - *gauge_id* (int) Gauge id to compare.
-     - *fields* (int or list) Fields to be plotted.  If fields == 'all' then all
-       available fields will be plotted.  Default is 'all'.
+     - *fields* (int, list or 'all') Fields to be plotted.  If fields == 'all'
+       then every field present in both gauges is plotted.  Default is 'all'.
 
     :Output:
      - (matplotlib.figure.Figure) Figure object created by comparison
+
+    :Raises:
+     - FileNotFoundError if the gauge file is missing in either path.
+     - ValueError if a gauge has no data or *fields* is invalid.
     """
 
     import matplotlib.pyplot as plt
@@ -320,38 +336,61 @@ def compare_gauges(paths, gauge_id, fields='all'):
 
     gauges = []
     for path in paths:
-        gauges.append(GaugeSolution(path=path, gauge_id=gauge_id))
-
-    if isinstance(fields, str):
-        if fields.lower() == 'all':
-            fields = range(gauges[0].q.shape[0])
+        gauge = GaugeSolution(path=path, gauge_id=gauge_id)
+        if not gauge.is_valid():
+            raise ValueError("Gauge %s in %s has no data." % (gauge_id, path))
+        gauges.append(gauge)
 
     num_fields = min(gauge.q.shape[0] for gauge in gauges)
+    if isinstance(fields, str):
+        if fields.lower() != 'all':
+            raise ValueError("fields must be 'all', an int or a list of "
+                             "ints, not %r." % fields)
+        if gauges[0].q.shape[0] != gauges[1].q.shape[0]:
+            warnings.warn("Gauge %s has %s fields in %s and %s in %s; only "
+                          "the first %s are plotted."
+                          % (gauge_id, gauges[0].q.shape[0], paths[0],
+                             gauges[1].q.shape[0], paths[1], num_fields))
+        fields = list(range(num_fields))
+    elif isinstance(fields, (int, np.integer)):
+        fields = [fields]
+    else:
+        fields = list(fields)
+
+    if not fields:
+        raise ValueError("No fields given to plot.")
     bad_fields = [n for n in fields if not 0 <= n < num_fields]
     if bad_fields:
         raise ValueError("Fields %s out of range, gauge %s has %s fields "
                          "available in both paths."
                          % (bad_fields, gauge_id, num_fields))
 
-    fig = plt.figure()
-    fig.suptitle("Gauge %s" % gauges[0].id)
+    # Only compare values at the same times; anything else (tolerances,
+    # interpolation) would have to be asked for explicitly.
+    same_times = np.array_equal(gauges[0].t, gauges[1].t)
+    if not same_times:
+        warnings.warn("Gauge %s output times differ between %s and %s; the "
+                      "difference is not plotted."
+                      % (gauge_id, paths[0], paths[1]))
+    num_cols = 2 if same_times else 1
+
+    fig = plt.figure(layout="constrained")
+    fig.suptitle("Gauge %s\n(1) %s\n(2) %s"
+                 % (gauges[0].id, paths[0], paths[1]), fontsize="medium")
     for (i, n) in enumerate(fields):
-        axes = fig.add_subplot(len(fields), 2, 2 * i + 1, )
-        axes.plot(gauges[0].t, gauges[0].q[n, :], 'ko', label="%s" % paths[0])
-        axes.plot(gauges[1].t, gauges[1].q[n, :], 'rx', label="%s" % paths[1])
+        axes = fig.add_subplot(len(fields), num_cols, num_cols * i + 1)
+        axes.plot(gauges[0].t, gauges[0].q[n, :], 'ko', label="(1)")
+        axes.plot(gauges[1].t, gauges[1].q[n, :], 'rx', label="(2)")
         axes.set_xlabel("t")
         axes.set_ylabel("q[%s, :]" % n)
         axes.legend()
 
-        if gauges[0].t.shape == gauges[1].t.shape:
-            axes = fig.add_subplot(len(fields), 2, 2 * i + 2)
+        if same_times:
+            axes = fig.add_subplot(len(fields), num_cols, num_cols * i + 2)
             axes.plot(gauges[0].t,
                       np.abs(gauges[0].q[n, :] - gauges[1].q[n, :]), 'r')
             axes.set_xlabel("t")
-            axes.set_ylabel("$|q_{old}[%s, :] - q_{new}[%s, :]|$" % (n, n))
-        else:
-            warnings.warn("Gauge time series do not match, skipping direct " +
-                          "comparison.")
+            axes.set_ylabel("$|q^{(1)}[%s, :] - q^{(2)}[%s, :]|$" % (n, n))
 
     return fig
 
@@ -393,7 +432,7 @@ def convert_gauges(path, output_path=None):
         new_gauge.write(output_path)
 
         # Test gauge data
-        if not compare_gauges(path, output_path, gauge_id):
+        if not compare_old_gauges(path, output_path, gauge_id):
             print("WARNING:  New gauge data does not match old gauge data.")
             print("          gauge id = %s" % gauge_id)
 
@@ -447,7 +486,7 @@ def compare_old_gauges(old_path, new_path, gauge_id, plot=False, abs_tol=1e-14,
         import matplotlib.pyplot as plt
         fig = plt.figure()
         for i in range(gauge.q.shape[0]):
-            axes = fig.add_subplot(1, 3, i + 1)
+            axes = fig.add_subplot(1, gauge.q.shape[0], i + 1)
             axes.plot(q[:, i] - gauge.q[i, :])
             axes.set_title("q[%s, :] comparison" % i)
             axes.set_xlabel("t (s)")
@@ -517,28 +556,73 @@ def find_gauge_ids(path):
     return sorted(gauge_ids)
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    r"""Command line interface comparing the gauges in two directories
+
+    Plots each gauge with :func:`compare_gauges`.  A gauge whose file is
+    missing in either directory is skipped with a warning, so that two sets
+    of output with different gauges can be compared without listing the
+    gauges they share.
+
+    :Input:
+     - *argv* (list) Command line arguments, defaults to `sys.argv[1:]`.
+
+    :Output:
+     - (int) Exit status: 0 if at least one gauge was compared, 1 otherwise.
+    """
     import matplotlib.pyplot as plt
-    parser = argparse.ArgumentParser()
+
+    parser = argparse.ArgumentParser(
+        prog="python -m clawpack.pyclaw.gauges",
+        description="Plot a comparison of the gauges in two output "
+                    "directories.")
     parser.add_argument('path', type=Path, nargs=2,
                             help="Paths to gauge data directories")
     parser.add_argument('--id', '-n', type=int, nargs='+', default=None,
                             help="Gauge IDs to plot, " +
                                  "defaults to all found in first path")
     parser.add_argument('--fields', '-f', type=int, nargs='+', default=None,
-                            help="Fields to plot, defaults to all")
-    args = parser.parse_args()
+                            help="Fields to plot, defaults to all fields "
+                                 "present in both paths")
+    parser.add_argument('--output', '-o', type=Path, default=None,
+                            help="Save the plots in this directory as "
+                                 "gaugeNNNNN.png instead of showing them")
+    args = parser.parse_args(argv)
 
     if args.id:
         gauge_ids = args.id
     else:
         gauge_ids = find_gauge_ids(args.path[0])
+        if not gauge_ids:
+            parser.error("no gauge files (gauge*.txt) found in %s"
+                         % args.path[0])
     if args.fields:
         fields = args.fields
     else:
         fields = 'all'
 
-    for gauge_id in gauge_ids:
-        fig = compare_gauges(args.path, gauge_id, fields)
+    if args.output is not None:
+        args.output.mkdir(parents=True, exist_ok=True)
 
-    plt.show()
+    num_compared = 0
+    for gauge_id in gauge_ids:
+        try:
+            fig = compare_gauges(args.path, gauge_id, fields)
+        except FileNotFoundError as e:
+            warnings.warn("Skipping gauge %s: %s" % (gauge_id, e))
+            continue
+        num_compared += 1
+        if args.output is not None:
+            fig.savefig(args.output / ("gauge%s.png" % str(gauge_id).zfill(5)))
+            plt.close(fig)
+
+    if num_compared == 0:
+        print("No gauges were compared.", file=sys.stderr)
+        return 1
+    if args.output is None:
+        plt.show()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
