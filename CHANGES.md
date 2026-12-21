@@ -4,6 +4,9 @@
 - New functions `broadcast_from_rank0`, `get_q_global_all_ranks` and `get_aux_global_all_ranks` in `clawpack.pyclaw.util`, for tests that run on several MPI ranks.
 - The examples `advection_1d/advection_1d_nonunif.py` and `shallow_2d/sill.py` now use PetClaw when called with `use_petsc=True`; before, they ran PyClaw.
 - Importing `clawpack.forestclaw.fileio` no longer changes how `clawpack.pyclaw.fileio.ascii` reads and writes patch headers for the rest of the session. ForestClaw-format output written by PyClaw now records `forestclaw` instead of `ascii` in `fort.t`; such files written by earlier versions record `ascii` and are misread without any error message. Changing that line of `fort.t` to `forestclaw` makes them readable.
+- Gauge comparison (`python -m clawpack.pyclaw.gauges PATH_A PATH_B`): the new option `-o DIR` saves the plots as `gaugeNNNNN.png` instead of showing them. A gauge missing from either directory is skipped with a warning instead of stopping the run, and the command exits with an error if it finds no gauge files or compares no gauges.
+- `gauges.compare_gauges`: `fields='all'` plots the fields present in both gauges, and `fields` may be a single int. The difference is plotted only when both gauges have exactly the same output times; otherwise a warning says that it is not plotted (before, it was plotted whenever the number of output times matched).
+- `gauges.convert_gauges` no longer fails on every call, and `gauges.compare_old_gauges(plot=True)` works for gauges with more than three fields.
 - Removed `clawpack.pyclaw.IOTest`, a test class that was imported into the package namespace; the test class is now `clawpack.pyclaw.tests.test_io.TestIO`.
 
 # 5.8.1 release
