@@ -107,7 +107,12 @@ jobs:
             export CFLAGS=""
           elif [ "${{ matrix.build }}" = "opt" ]; then
             # export FFLAGS="-O1 -funroll-loops -finline-functions -ftree-vectorize -fstack-protector-strong -flto -march=native"
-            export FFLAGS=""
+            # TEMPORARY: gfortran 15 on ubuntu-26.04 defaults to
+            # -march=x86-64-v3, and AVX code generation in optimized builds
+            # moves test_shocksine past its tolerance. x86-64-v2 reproduces
+            # the -O0 result bit for bit. Remove once
+            # https://github.com/clawpack/pyclaw/issues/767 is resolved.
+            export FFLAGS="-march=x86-64-v2"
             export CFLAGS=""
           else
             echo "Unknown build type: ${{ matrix.build }}"
