@@ -8,6 +8,7 @@
 - `gauges.compare_gauges`: `fields='all'` plots the fields present in both gauges, and `fields` may be a single int. The difference is plotted only when both gauges have exactly the same output times; otherwise a warning says that it is not plotted (before, it was plotted whenever the number of output times matched).
 - `gauges.convert_gauges` no longer fails on every call, and `gauges.compare_old_gauges(plot=True)` works for gauges with more than three fields.
 - Removed `clawpack.pyclaw.IOTest`, a test class that was imported into the package namespace; the test class is now `clawpack.pyclaw.tests.test_io.TestIO`.
+- `limiters.tvd.superbee_limiter`, the superbee limiter used by the Python kernels (`kernel_language='Python'`), computed max(0, min(1, 2r)) instead of max(0, min(1, 2r), min(2, r)), so for r > 1 it gave 1 instead of min(2, r). It now matches the Fortran kernel (`classic/philim.f90`); Python-kernel runs with `limiters = superbee` give different results than before.
 
 # 5.8.1 release
 - Only bugfixes related to compatibility with updates to compilers and other Python packages.

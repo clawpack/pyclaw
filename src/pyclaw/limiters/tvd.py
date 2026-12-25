@@ -162,6 +162,7 @@ def superbee_limiter(r,cfl):
 
     a[1,:] = 2.0*r
     
+    b[0,:] = 2.0
     b[1,:] = r
 
     c[1,:] = np.minimum(a[0], a[1])
