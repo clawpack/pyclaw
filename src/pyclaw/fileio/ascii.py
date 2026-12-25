@@ -47,12 +47,15 @@ def write(solution, frame, path, file_prefix='fort', write_aux=False,
        wrappers such as :mod:`clawpack.forestclaw.fileio.ascii` do.
        ``default = 'ascii'``
     """
+    # PyClaw stores one State per patch, so this is also the number of states.
+    num_patches = len(solution.states)
+
     # Write fort.txxxx file
     file_name = '%s.t%s' % (file_prefix,str(frame).zfill(4))
     with open(os.path.join(path,file_name),'w') as f:
         f.write("%18.8e     time\n" % solution.t)
         f.write("%5i                  num_eqn\n" % solution.num_eqn)
-        f.write("%5i                  nstates\n" % len(solution.states))
+        f.write("%5i                  ngrids\n" % num_patches)
         f.write("%5i                  num_aux\n" % solution.num_aux)
         f.write("%5i                  num_dim\n" % solution.domain.num_dim)
         f.write("%5i                  num_ghost\n" % 0)
@@ -81,7 +84,7 @@ def write(solution, frame, path, file_prefix='fort', write_aux=False,
                 write_array(aux_file,state.patch,state.aux)
 
     # Write fort.pklxxxx file
-    sol_dict = {'t':solution.t,'num_eqn':solution.num_eqn,'nstates':len(solution.states),
+    sol_dict = {'t':solution.t,'num_eqn':solution.num_eqn,'num_patches':num_patches,
                      'num_aux':solution.num_aux,'num_dim':solution.domain.num_dim,
                      'write_aux':write_aux,
                      'problem_data' : solution.problem_data,
@@ -184,7 +187,7 @@ def read(solution,frame,path='./',file_prefix='fort',read_aux=False,
     q_fname = os.path.join(base_path, '%s.q' % file_prefix) + str(frame).zfill(4)
 
     # Read in values from fort.t file:
-    [t,num_eqn,nstates,num_aux,num_dim,num_ghost,file_format] = \
+    [t,num_eqn,num_patches,num_aux,num_dim,num_ghost,file_format] = \
          read_t(frame,path,file_prefix)
 
     patches = []
@@ -192,7 +195,7 @@ def read(solution,frame,path='./',file_prefix='fort',read_aux=False,
     # Read in values from fort.q file:
     with open(q_fname,'r') as f:
         # Loop through every patch setting the appropriate information
-        for m in range(nstates):
+        for m in range(num_patches):
             # Read header for this patch
             patch = patch_header_reader(f, num_dim)
 
@@ -280,7 +283,8 @@ def read_t(frame,path='./',file_prefix='fort'):
      - (list) List of output variables
      - *t* - (int) Time of frame
      - *num_eqn* - (int) Number of equations in the frame
-     - *nstates* - (int) Number of states
+     - *num_patches* - (int) Number of patches (labeled ``ngrids`` in the
+       file, as in Fortran Clawpack output)
      - *num_aux* - (int) Auxiliary value in the frame
      - *num_dim* - (int) Number of dimensions in q and aux
      - *num_ghost* - (int) Number of ghost cells on each side
@@ -298,7 +302,7 @@ def read_t(frame,path='./',file_prefix='fort'):
     with open(path,'r') as f:
         t = read_data_line(f)
         num_eqn = read_data_line(f, data_type=int)
-        nstates = read_data_line(f, data_type=int)
+        num_patches = read_data_line(f, data_type=int)
         num_aux = read_data_line(f, data_type=int)
         num_dim = read_data_line(f, data_type=int)
         try:
@@ -310,7 +314,7 @@ def read_t(frame,path='./',file_prefix='fort'):
         except:
             file_format = None
         
-    return t,num_eqn,nstates,num_aux,num_dim,num_ghost,file_format
+    return t,num_eqn,num_patches,num_aux,num_dim,num_ghost,file_format
 
 
 

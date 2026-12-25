@@ -51,7 +51,7 @@ def read(solution,frame,path='./',file_prefix='fort',read_aux=False,
     b_fname = os.path.join(base_path, '%s.b' % file_prefix) + str(frame).zfill(4)
 
     # Read in values from fort.t file:
-    [t,num_eqn,nstates,num_aux,num_dim,num_ghost,file_format] = \
+    [t,num_eqn,num_patches,num_aux,num_dim,num_ghost,file_format] = \
         read_t(frame,path,file_prefix)
 
     patches = []
@@ -79,7 +79,7 @@ def read(solution,frame,path='./',file_prefix='fort',read_aux=False,
 
     with open(q_fname,'r') as f:
         # Loop through patches, setting the appropriate information
-        for m in range(nstates):
+        for m in range(num_patches):
         
             # Read in header for this patch
             patch_index = read_data_line(f,data_type=int)
